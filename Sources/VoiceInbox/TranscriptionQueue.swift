@@ -136,8 +136,9 @@ final class TranscriptionQueue {
                 let destination = base.appendingPathExtension(ext)
                 let data = try Data(contentsOf: source)
                 guard !data.isEmpty else { return .failed("변환한 파일에 내용이 없습니다.") }
-                if fs.fileExists(atPath: destination.path) {
-                    guard try Data(contentsOf: destination) == data else {
+                if let attributes = try? fs.attributesOfItem(atPath: destination.path) {
+                    guard attributes[.type] as? FileAttributeType == .typeRegular,
+                          try Data(contentsOf: destination) == data else {
                         return .failed("같은 이름의 파일이 있습니다. 다른 폴더에 다시 저장하세요.")
                     }
                     continue
