@@ -8,3 +8,4 @@ if [ -d "$frameworks/Testing.framework" ]; then
         -Xlinker -F -Xlinker "$frameworks" -Xlinker -rpath -Xlinker "$frameworks" "$@"
 fi
 swift test "$@"
+"$HOME/Library/Application Support/VoiceInbox/runtime/bin/python" -I -m unittest discover -s Tests -p 'test_*.py'
