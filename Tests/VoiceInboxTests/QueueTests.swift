@@ -1,0 +1,148 @@
+import Foundation
+import Testing
+@testable import VoiceInbox
+
+@MainActor
+struct QueueTests {
+    private func scratch() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        return url
+    }
+
+    private func makeQueue(_ root: URL) -> TranscriptionQueue {
+        TranscriptionQueue(support: root) { input, subtitles in
+            let work = input.deletingLastPathComponent()
+            let data = try Data(contentsOf: input)
+            if data.isEmpty { return false }
+            try data.write(to: work.appendingPathComponent("result.txt"))
+            if subtitles {
+                try Data("cue".utf8).write(to: work.appendingPathComponent("result.srt"))
+            }
+            return true
+        }
+    }
+
+    private func drain(_ queue: TranscriptionQueue) async throws {
+        for _ in 0..<500 {
+            if queue.remaining == 0 { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("Conversion did not complete")
+    }
+
+    @Test func testQueuedRecordingsKeepTheirOwnFolderAndSubtitleChoice() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let other = root.appendingPathComponent("second folder")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)
+        let one = try queue.begin(in: root, subtitles: false)
+        try Data("first".utf8).write(to: one)
+        queue.enqueue(one)
+        let two = try queue.begin(in: other, subtitles: true)
+        try Data("second".utf8).write(to: two)
+        queue.enqueue(two)
+        try await drain(queue)
+        let texts = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".txt") }
+        #expect(texts.count == 1)
+        let first = root.appendingPathComponent(try #require(texts.first))
+        #expect(try String(contentsOf: first) == "first")
+        #expect(!FileManager.default.fileExists(atPath: first.deletingPathExtension().appendingPathExtension("srt").path))
+        let files = try FileManager.default.contentsOfDirectory(atPath: other.path)
+        #expect(files.count == 2)
+        let second = other.appendingPathComponent(try #require(files.first { $0.hasSuffix(".txt") }))
+        #expect(try String(contentsOf: second) == "second")
+        #expect(try String(contentsOf: second.deletingPathExtension().appendingPathExtension("srt")) == "cue")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: queue.pendingFolder.path) == [])
+    }
+
+    @Test func testRestartAndRetryAfterFolderDisappearsLeaveActiveRecordingAlone() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("temporary")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let audio = try makeQueue(root).begin(in: folder, subtitles: false)
+        try Data("resume".utf8).write(to: audio)
+        try FileManager.default.removeItem(at: folder)
+        let queue = makeQueue(root)
+        queue.restore()
+        try await drain(queue)
+        #expect(queue.hasFailures)
+        #expect(FileManager.default.fileExists(atPath: audio.path))
+        let active = try queue.begin(in: root, subtitles: false)
+        try Data("recording".utf8).write(to: active)
+        queue.retry(in: root)
+        try await drain(queue)
+        #expect(!queue.hasFailures)
+        #expect(!FileManager.default.fileExists(atPath: audio.path))
+        #expect(try String(contentsOf: active) == "recording")
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        let text = try #require(files.first { $0.hasSuffix(".txt") })
+        #expect(try String(contentsOf: root.appendingPathComponent(text)) == "resume")
+    }
+
+    @Test func testNoSpeechIsKeptWithoutRetryingAtEveryLaunch() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let audio = try queue.begin(in: root, subtitles: true)
+        try Data().write(to: audio)
+        queue.enqueue(audio)
+        try await drain(queue)
+        #expect(!queue.hasFailures)
+        let kept = queue.pendingFolder.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent + ".wav")
+        #expect(FileManager.default.fileExists(atPath: kept.path))
+        let nextLaunch = makeQueue(root)
+        nextLaunch.restore()
+        #expect(nextLaunch.hasUnrecognizedAudio)
+        #expect(nextLaunch.remaining == 0)
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        #expect(!files.contains { $0.hasSuffix(".txt") })
+    }
+
+    @Test func brokenLinkAtTranscriptPathDoesNotLeaveASubtitle() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let audio = try queue.begin(in: root, subtitles: true)
+        let base = root.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent)
+        let link = base.appendingPathExtension("txt")
+        let fs = FileManager.default
+        try fs.createSymbolicLink(atPath: link.path, withDestinationPath: "missing")
+        try Data("recording".utf8).write(to: audio)
+        queue.enqueue(audio)
+        try await drain(queue)
+        #expect(queue.hasFailures)
+        #expect(try fs.destinationOfSymbolicLink(atPath: link.path) == "missing")
+        #expect(!fs.fileExists(atPath: base.appendingPathExtension("srt").path))
+        #expect(try String(contentsOf: audio) == "recording")
+    }
+
+    @Test(arguments: [("txt", false), ("txt", true), ("srt", true)])
+    func conflictPreservesExistingFileAndHoldsOutputsUntilRetry(_ ext: String, subtitles: Bool) async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let audio = try queue.begin(in: root, subtitles: subtitles)
+        let base = root.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent)
+        let conflict = base.appendingPathExtension(ext)
+        let other = base.appendingPathExtension(ext == "txt" ? "srt" : "txt")
+        try Data("prior content".utf8).write(to: conflict)
+        try Data("new memo".utf8).write(to: audio)
+        queue.enqueue(audio)
+        try await drain(queue)
+        #expect(queue.hasFailures)
+        #expect(try String(contentsOf: conflict) == "prior content")
+        #expect(!FileManager.default.fileExists(atPath: other.path))
+        #expect(try String(contentsOf: audio) == "new memo")
+        try FileManager.default.removeItem(at: conflict)
+        queue.retry(in: root)
+        try await drain(queue)
+        #expect(try String(contentsOf: base.appendingPathExtension("txt")) == "new memo")
+        if subtitles {
+            #expect(try String(contentsOf: base.appendingPathExtension("srt")) == "cue")
+        }
+        #expect(!queue.hasFailures)
+    }
+}
