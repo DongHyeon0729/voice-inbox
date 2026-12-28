@@ -66,7 +66,7 @@ struct QueueTests {
         try Data("resume".utf8).write(to: audio)
         try FileManager.default.removeItem(at: folder)
         let queue = makeQueue(root)
-        queue.retry(in: nil)
+        queue.restore()
         try await drain(queue)
         #expect(queue.hasFailures)
         #expect(FileManager.default.fileExists(atPath: audio.path))
@@ -82,7 +82,7 @@ struct QueueTests {
         #expect(try String(contentsOf: root.appendingPathComponent(text)) == "resume")
     }
 
-    @Test func testNoSpeechDoesNotPublishOrDiscardAudio() async throws {
+    @Test func testNoSpeechIsKeptWithoutRetryingAtEveryLaunch() async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let queue = makeQueue(root)
@@ -90,8 +90,13 @@ struct QueueTests {
         try Data().write(to: audio)
         queue.enqueue(audio)
         try await drain(queue)
-        #expect(queue.hasFailures)
-        #expect(FileManager.default.fileExists(atPath: audio.path))
+        #expect(!queue.hasFailures)
+        let kept = queue.pendingFolder.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent + ".wav")
+        #expect(FileManager.default.fileExists(atPath: kept.path))
+        let nextLaunch = makeQueue(root)
+        nextLaunch.restore()
+        #expect(nextLaunch.hasUnrecognizedAudio)
+        #expect(nextLaunch.remaining == 0)
         let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
         #expect(!files.contains { $0.hasSuffix(".txt") })
     }

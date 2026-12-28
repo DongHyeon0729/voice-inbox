@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-final class TranscriptionQueue: Transcribing {
+final class TranscriptionQueue {
     typealias Recognize = @Sendable (URL, Bool) throws -> Bool
 
     let pendingFolder: URL
@@ -9,6 +9,10 @@ final class TranscriptionQueue: Transcribing {
     var onFinish: ((Conversion) -> Void)?
     var remaining: Int { waiting.count }
     var hasFailures: Bool { !failures.isEmpty }
+    var hasUnrecognizedAudio: Bool {
+        let names = try? FileManager.default.contentsOfDirectory(atPath: pendingFolder.path)
+        return names?.contains(where: { $0.hasSuffix(".wav") }) == true
+    }
 
     private let recognize: Recognize
     private var waiting: [URL] = []
@@ -52,31 +56,33 @@ final class TranscriptionQueue: Transcribing {
         onChange?()
     }
 
-    func retry(in folder: URL?) {
+    func restore() {
         let fs = FileManager.default
-        if let folder {
-            for audio in failures.sorted(by: { $0.path < $1.path }) {
-                do {
-                    let manifest = audio.deletingLastPathComponent().appendingPathComponent("job.json")
-                    let previous = try JSONDecoder().decode(Recording.self, from: Data(contentsOf: manifest))
-                    let info = Recording(name: previous.name, folder: folder, subtitles: previous.subtitles)
-                    try JSONEncoder().encode(info).write(to: manifest, options: .atomic)
-                    enqueue(audio)
-                } catch {
-                    onFinish?(.failed("보관한 녹음의 저장 위치를 변경할 수 없습니다."))
-                }
+        guard fs.fileExists(atPath: pendingFolder.path) else { return }
+        do {
+            let jobs = try fs.contentsOfDirectory(
+                at: pendingFolder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            for work in jobs.sorted(by: { $0.path < $1.path }) where work.hasDirectoryPath {
+                let audio = work.appendingPathComponent("audio.wav")
+                guard fs.fileExists(atPath: work.appendingPathComponent("job.json").path),
+                      fs.fileExists(atPath: audio.path) else { continue }
+                enqueue(audio)
             }
-        } else if fs.fileExists(atPath: pendingFolder.path) {
+        } catch {
+            onFinish?(.failed("보관한 녹음 폴더를 열 수 없습니다."))
+        }
+    }
+
+    func retry(in folder: URL) {
+        for audio in failures.sorted(by: { $0.path < $1.path }) {
             do {
-                let jobs = try fs.contentsOfDirectory(at: pendingFolder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-                for work in jobs.sorted(by: { $0.path < $1.path }) {
-                    let audio = work.appendingPathComponent("audio.wav")
-                    guard fs.fileExists(atPath: work.appendingPathComponent("job.json").path),
-                          fs.fileExists(atPath: audio.path) else { continue }
-                    enqueue(audio)
-                }
+                let manifest = audio.deletingLastPathComponent().appendingPathComponent("job.json")
+                let previous = try JSONDecoder().decode(Recording.self, from: Data(contentsOf: manifest))
+                let info = Recording(name: previous.name, folder: folder, subtitles: previous.subtitles)
+                try JSONEncoder().encode(info).write(to: manifest, options: .atomic)
+                enqueue(audio)
             } catch {
-                onFinish?(.failed("보관한 녹음 폴더를 열 수 없습니다."))
+                onFinish?(.failed("보관한 녹음의 저장 위치를 변경할 수 없습니다."))
             }
         }
     }
@@ -89,10 +95,7 @@ final class TranscriptionQueue: Transcribing {
                 Self.convert(audio, using: recognize)
             }.value
             waiting.removeFirst()
-            switch result {
-            case .saved: break
-            case .noSpeech, .failed: failures.insert(audio)
-            }
+            if case .failed = result { failures.insert(audio) }
             onFinish?(result)
             onChange?()
             processNext()
@@ -109,7 +112,12 @@ final class TranscriptionQueue: Transcribing {
             guard info.name == work.lastPathComponent, info.folder.isFileURL else {
                 return .failed("녹음 정보를 확인할 수 없습니다.")
             }
-            guard try recognize(audio, info.subtitles) else { return .noSpeech }
+            guard try recognize(audio, info.subtitles) else {
+                let kept = work.deletingLastPathComponent().appendingPathComponent(info.name + ".wav")
+                try fs.moveItem(at: audio, to: kept)
+                cleanUp(work)
+                return .noSpeech
+            }
         } catch {
             return .failed("한국어로 변환하지 못했습니다. 녹음은 보관했습니다.")
         }

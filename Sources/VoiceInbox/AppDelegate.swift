@@ -6,13 +6,14 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioRecorderDelegate {
     private enum Capture {
         case idle
+        case interrupted
         case requestingPermission
         case recording(AVAudioRecorder)
     }
 
     let menu = NSMenu()
     private lazy var statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let queue: any Transcribing
+    private let queue: TranscriptionQueue
     private var shortcut: RecordShortcut?
     private var capture = Capture.idle
     private var timer: Timer?
@@ -34,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         set { UserDefaults.standard.set(newValue, forKey: "subtitles") }
     }
 
-    init(queue: any Transcribing) {
+    init(queue: TranscriptionQueue) {
         self.queue = queue
         super.init()
     }
@@ -66,7 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             }
             refresh()
         }
+        queue.restore()
         refresh()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { statusItem.button?.performClick(nil) }
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -84,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             stopRecording()
         case .requestingPermission:
             break
-        case .idle:
+        case .idle, .interrupted:
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
             case .authorized: startRecording()
             case .notDetermined: requestAccess(record: true)
@@ -98,7 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
     }
 
     private func requestAccess(record: Bool) {
-        guard case .idle = capture else { return }
+        switch capture {
+        case .idle, .interrupted: break
+        case .requestingPermission, .recording: return
+        }
         capture = .requestingPermission
         refresh()
         Task {
@@ -155,12 +165,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
 
     private func stopRecording(interrupted: Bool = false) {
         guard case .recording(let recorder) = capture else { return }
-        capture = .idle
+        capture = interrupted ? .interrupted : .idle
         timer?.invalidate()
         timer = nil
         recorder.delegate = nil
         recorder.stop()
-        if interrupted { result = .failed("녹음이 예기치 않게 중단되었습니다.") }
         queue.enqueue(recorder.url)
         refresh()
     }
@@ -199,6 +208,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         case .requestingPermission:
             symbol = "mic.badge.plus"
             label = "마이크 접근 허용 대기 중"
+        case .interrupted:
+            symbol = "exclamationmark.triangle"
+            label = "녹음이 중단되었습니다. 마이크 연결을 확인하세요."
         case .idle:
             let permission = AVCaptureDevice.authorizationStatus(for: .audio)
             if queue.remaining > 0 {
@@ -210,12 +222,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             } else if case .failed(let problem) = result {
                 symbol = "exclamationmark.triangle"
                 label = problem
-            } else if queue.hasFailures || shortcut == nil {
-                symbol = "exclamationmark.triangle"
-                label = queue.hasFailures ? "저장하지 못한 녹음 있음" : "단축키 등록 실패"
             } else if case .saved = result, confirmation != nil {
                 symbol = "checkmark.circle"
                 label = "메모 저장 완료"
+            } else if case .noSpeech = result {
+                symbol = "waveform.slash"
+                label = "음성을 인식하지 못해 녹음을 보관했습니다."
+            } else if queue.hasFailures || shortcut == nil {
+                symbol = "exclamationmark.triangle"
+                label = queue.hasFailures ? "저장하지 못한 녹음 있음" : "단축키 등록 실패"
             } else {
                 symbol = "waveform"
                 label = "말메모"
@@ -255,7 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         let permission = AVCaptureDevice.authorizationStatus(for: .audio)
         let record: NSMenuItem
         switch capture {
-        case .idle:
+        case .idle, .interrupted:
             record = add("녹음 시작", #selector(toggleRecording))
             if permission == .notDetermined {
                 add("마이크 접근 허용…", #selector(authorize))
@@ -274,6 +289,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             record.badge = NSMenuItemBadge(string: "⌃⌥R")
         }
 
+        if case .interrupted = capture {
+            add("녹음이 중단되었습니다. 마이크 연결을 확인하세요.")
+        }
         if queue.remaining > 0 { add("한국어로 변환 중 (\(queue.remaining)건)") }
         switch result {
         case .saved(let file):
@@ -284,10 +302,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         case .noSpeech: add("음성을 인식하지 못했습니다.")
         case nil: break
         }
-        if queue.hasFailures {
+        if queue.hasFailures || queue.hasUnrecognizedAudio {
             menu.addItem(.separator())
-            add("보류한 녹음 폴더 열기", #selector(openPending))
-            add("현재 저장 폴더에 다시 저장", #selector(retry))
+            add("보관한 녹음 폴더 열기", #selector(openPending))
+            if queue.hasFailures {
+                add("저장에 실패한 녹음 모두 현재 폴더에 저장", #selector(retry))
+            }
         }
 
         menu.addItem(.separator())

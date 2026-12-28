@@ -11,7 +11,6 @@ struct VoiceInboxApp {
         let app = NSApplication.shared
         let delegate = AppDelegate(queue: queue)
         app.delegate = delegate
-        queue.retry(in: nil)
         withExtendedLifetime(delegate) { app.run() }
     }
 }
