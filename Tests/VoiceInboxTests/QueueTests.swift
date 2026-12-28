@@ -101,6 +101,24 @@ struct QueueTests {
         #expect(!files.contains { $0.hasSuffix(".txt") })
     }
 
+    @Test func brokenLinkAtTranscriptPathDoesNotLeaveASubtitle() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let audio = try queue.begin(in: root, subtitles: true)
+        let base = root.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent)
+        let link = base.appendingPathExtension("txt")
+        let fs = FileManager.default
+        try fs.createSymbolicLink(atPath: link.path, withDestinationPath: "missing")
+        try Data("recording".utf8).write(to: audio)
+        queue.enqueue(audio)
+        try await drain(queue)
+        #expect(queue.hasFailures)
+        #expect(try fs.destinationOfSymbolicLink(atPath: link.path) == "missing")
+        #expect(!fs.fileExists(atPath: base.appendingPathExtension("srt").path))
+        #expect(try String(contentsOf: audio) == "recording")
+    }
+
     @Test(arguments: [("txt", false), ("txt", true), ("srt", true)])
     func conflictPreservesExistingFileAndHoldsOutputsUntilRetry(_ ext: String, subtitles: Bool) async throws {
         let root = try scratch()
