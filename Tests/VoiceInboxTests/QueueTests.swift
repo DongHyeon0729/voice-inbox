@@ -101,24 +101,30 @@ struct QueueTests {
         #expect(!files.contains { $0.hasSuffix(".txt") })
     }
 
-    @Test func testExistingTextIsNotOverwrittenAndAudioCanBeRetried() async throws {
+    @Test(arguments: [("txt", false), ("txt", true), ("srt", true)])
+    func conflictPreservesExistingFileAndHoldsOutputsUntilRetry(_ ext: String, subtitles: Bool) async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let queue = makeQueue(root)
-        let audio = try queue.begin(in: root, subtitles: false)
-        let name = audio.deletingLastPathComponent().lastPathComponent
-        let conflict = root.appendingPathComponent(name + ".txt")
-        try Data("prior memo".utf8).write(to: conflict)
+        let audio = try queue.begin(in: root, subtitles: subtitles)
+        let base = root.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent)
+        let conflict = base.appendingPathExtension(ext)
+        let other = base.appendingPathExtension(ext == "txt" ? "srt" : "txt")
+        try Data("prior content".utf8).write(to: conflict)
         try Data("new memo".utf8).write(to: audio)
         queue.enqueue(audio)
         try await drain(queue)
         #expect(queue.hasFailures)
-        #expect(try String(contentsOf: conflict) == "prior memo")
+        #expect(try String(contentsOf: conflict) == "prior content")
+        #expect(!FileManager.default.fileExists(atPath: other.path))
         #expect(try String(contentsOf: audio) == "new memo")
         try FileManager.default.removeItem(at: conflict)
         queue.retry(in: root)
         try await drain(queue)
-        #expect(try String(contentsOf: conflict) == "new memo")
+        #expect(try String(contentsOf: base.appendingPathExtension("txt")) == "new memo")
+        if subtitles {
+            #expect(try String(contentsOf: base.appendingPathExtension("srt")) == "cue")
+        }
         #expect(!queue.hasFailures)
     }
 }
