@@ -127,6 +127,10 @@ final class TranscriptionQueue {
                 try fs.createDirectory(at: inbox, withIntermediateDirectories: true)
             }
             let base = info.folder.appendingPathComponent(info.name)
+            var staged: [(temporary: URL, destination: URL)] = []
+            defer {
+                for file in staged { try? fs.removeItem(at: file.temporary) }
+            }
             for ext in info.subtitles ? ["srt", "txt"] : ["txt"] {
                 let source = work.appendingPathComponent("result." + ext)
                 let destination = base.appendingPathExtension(ext)
@@ -139,9 +143,11 @@ final class TranscriptionQueue {
                     continue
                 }
                 let temp = info.folder.appendingPathComponent("." + UUID().uuidString)
-                defer { try? fs.removeItem(at: temp) }
                 try data.write(to: temp, options: .withoutOverwriting)
-                try fs.moveItem(at: temp, to: destination)
+                staged.append((temp, destination))
+            }
+            for file in staged {
+                try fs.moveItem(at: file.temporary, to: file.destination)
             }
             cleanUp(work)
             return .saved(base.appendingPathExtension("txt"))
