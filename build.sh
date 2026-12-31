@@ -17,6 +17,8 @@ cp .build/release/VoiceInbox "$bundle/Contents/MacOS/"
 strip -S "$bundle/Contents/MacOS/VoiceInbox"
 cp Resources/Info.plist "$bundle/Contents/"
 cp Resources/AppIcon.icns Resources/transcribe.py "$bundle/Contents/Resources/"
+plutil -lint -s Resources/ko.lproj/*.strings
+cp -R Resources/ko.lproj "$bundle/Contents/Resources/"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
 cp Setup/prepare.sh Setup/requirements.txt Setup/model.sha256 "$stage/Setup/"

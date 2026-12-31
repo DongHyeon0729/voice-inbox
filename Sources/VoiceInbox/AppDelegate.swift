@@ -123,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         do {
             audio = try queue.begin(in: folder, subtitles: subtitles)
         } catch {
-            result = .failed("녹음 파일을 만들 수 없습니다. 저장 공간을 확인하세요.")
+            result = .failed(String(localized: "Could not create the recording. Check your free disk space."))
             refresh()
             return
         }
@@ -145,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             } else {
                 queue.enqueue(audio)
             }
-            result = .failed("녹음을 시작할 수 없습니다. 마이크 연결을 확인하세요.")
+            result = .failed(String(localized: "Could not start recording. Check your microphone."))
             refresh()
             return
         }
@@ -204,36 +204,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             symbol = "record.circle"
             let seconds = Int(recorder.currentTime)
             elapsed = String(format: " %02d:%02d", seconds / 60, seconds % 60)
-            label = "녹음 중" + elapsed
+            label = String(localized: "Recording") + elapsed
         case .requestingPermission:
             symbol = "mic.badge.plus"
-            label = "마이크 접근 허용 대기 중"
+            label = String(localized: "Waiting for Microphone Access")
         case .interrupted:
             symbol = "exclamationmark.triangle"
-            label = "녹음이 중단되었습니다. 마이크 연결을 확인하세요."
+            label = String(localized: "Recording was interrupted. Check your microphone.")
         case .idle:
             let permission = AVCaptureDevice.authorizationStatus(for: .audio)
             if queue.remaining > 0 {
                 symbol = "hourglass"
-                label = "한국어로 변환 중"
+                label = String(localized: "Transcribing")
             } else if permission == .denied || permission == .restricted {
                 symbol = "mic.slash"
-                label = "마이크 접근 권한 필요"
+                label = String(localized: "Microphone access needed")
             } else if case .failed(let problem) = result {
                 symbol = "exclamationmark.triangle"
                 label = problem
             } else if case .saved = result, confirmation != nil {
                 symbol = "checkmark.circle"
-                label = "메모 저장 완료"
+                label = String(localized: "Memo saved")
             } else if case .noSpeech = result {
                 symbol = "waveform.slash"
-                label = "음성을 인식하지 못해 녹음을 보관했습니다."
+                label = String(localized: "No speech was recognized. The recording was kept.")
             } else if queue.hasFailures || shortcut == nil {
                 symbol = "exclamationmark.triangle"
-                label = queue.hasFailures ? "저장하지 못한 녹음 있음" : "단축키 등록 실패"
+                label = queue.hasFailures ? String(localized: "Some recordings are not saved") : String(localized: "Shortcut not available")
             } else {
                 symbol = "waveform"
-                label = "말메모"
+                label = String(localized: "Voice Inbox")
             }
         }
         if symbol != currentSymbol {
@@ -263,7 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             return item
         }
         if quitting {
-            add("변환을 마치면 종료합니다.")
+            add(String(localized: "Quitting after transcription finishes."))
             return
         }
 
@@ -271,50 +271,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         let record: NSMenuItem
         switch capture {
         case .idle, .interrupted:
-            record = add("녹음 시작", #selector(toggleRecording))
+            record = add(String(localized: "Start Recording"), #selector(toggleRecording))
             if permission == .notDetermined {
-                add("마이크 접근 허용…", #selector(authorize))
+                add(String(localized: "Allow Microphone Access…"), #selector(authorize))
             } else if permission != .authorized {
                 record.isEnabled = false
-                add("마이크 권한 설정 열기…", #selector(openPermissions))
+                add(String(localized: "Open Microphone Settings…"), #selector(openPermissions))
             }
         case .recording:
-            record = add("녹음 중지 및 저장", #selector(toggleRecording))
+            record = add(String(localized: "Stop and Save Recording"), #selector(toggleRecording))
         case .requestingPermission:
-            record = add("마이크 접근 허용 대기 중")
+            record = add(String(localized: "Waiting for Microphone Access"))
         }
         if shortcut == nil {
-            add("단축키 ⌃⌥R을 등록할 수 없습니다.")
+            add(String(localized: "The shortcut ⌃⌥R is not available."))
         } else {
             record.badge = NSMenuItemBadge(string: "⌃⌥R")
         }
 
         if case .interrupted = capture {
-            add("녹음이 중단되었습니다. 마이크 연결을 확인하세요.")
+            add(String(localized: "Recording was interrupted. Check your microphone."))
         }
-        if queue.remaining > 0 { add("한국어로 변환 중 (\(queue.remaining)건)") }
+        if queue.remaining > 0 { add(String(localized: "Transcribing (\(queue.remaining))")) }
         switch result {
         case .saved(let file):
             if FileManager.default.fileExists(atPath: file.path) {
-                add("최근 메모 보기", #selector(revealSaved)).toolTip = file.path
+                add(String(localized: "Show Last Memo"), #selector(revealSaved)).toolTip = file.path
             }
         case .failed(let message): add(message)
-        case .noSpeech: add("음성을 인식하지 못했습니다.")
+        case .noSpeech: add(String(localized: "No speech was recognized."))
         case nil: break
         }
         if queue.hasFailures || queue.hasUnrecognizedAudio {
             menu.addItem(.separator())
-            add("보관한 녹음 폴더 열기", #selector(openPending))
+            add(String(localized: "Open Kept Recordings"), #selector(openPending))
             if queue.hasFailures {
-                add("저장에 실패한 녹음 모두 현재 폴더에 저장", #selector(retry))
+                add(String(localized: "Save All Failed Recordings to the Current Folder"), #selector(retry))
             }
         }
 
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: (folder.path as NSString).abbreviatingWithTildeInPath))
-        add("저장 폴더 열기", #selector(openFolder))
-        let change = add("저장 폴더 변경…", #selector(chooseFolder))
-        let srt = add("SRT 자막도 저장", #selector(toggleSubtitles))
+        add(String(localized: "Open Memo Folder"), #selector(openFolder))
+        let change = add(String(localized: "Change Memo Folder…"), #selector(chooseFolder))
+        let srt = add(String(localized: "Also Save SRT Subtitles"), #selector(toggleSubtitles))
         srt.state = subtitles ? .on : .off
         if case .recording = capture {
             change.isEnabled = false
@@ -323,9 +323,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
 
         menu.addItem(.separator())
         let login = SMAppService.mainApp.status
-        let title = login == .requiresApproval ? "로그인 항목 설정 열기…" : "로그인 시 자동 실행"
+        let title = login == .requiresApproval ? String(localized: "Open Login Items Settings…") : String(localized: "Open at Login")
         add(title, #selector(toggleLogin)).state = login == .enabled ? .on : .off
-        add("말메모 종료", #selector(quit))
+        add(String(localized: "Quit Voice Inbox"), #selector(quit))
     }
 
     @objc private func openPermissions() {
@@ -354,7 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
 
     @objc private func openFolder() {
         if !NSWorkspace.shared.open(folder) {
-            result = .failed("저장 폴더를 열 수 없습니다. 다른 폴더를 선택하세요.")
+            result = .failed(String(localized: "Could not open the memo folder. Choose another folder."))
             refresh()
         }
     }
@@ -365,8 +365,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "선택"
-        panel.message = "한국어 메모를 저장할 폴더를 선택하세요."
+        panel.prompt = String(localized: "Choose")
+        panel.message = String(localized: "Choose a folder for your memos.")
         NSApp.activate()
         if panel.runModal() == .OK, let chosen = panel.url {
             folder = chosen
@@ -388,7 +388,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             default: try service.register()
             }
         } catch {
-            result = .failed("로그인 항목을 변경할 수 없습니다.")
+            result = .failed(String(localized: "Could not change the login item."))
         }
         refresh()
     }

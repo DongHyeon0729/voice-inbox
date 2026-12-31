@@ -5,9 +5,9 @@
     <key>CFBundleIdentifier</key>
     <string>com.eastchord.VoiceInbox</string>
     <key>CFBundleName</key>
-    <string>말메모</string>
+    <string>Voice Inbox</string>
     <key>CFBundleDisplayName</key>
-    <string>말메모</string>
+    <string>Voice Inbox</string>
     <key>CFBundleExecutable</key>
     <string>VoiceInbox</string>
     <key>CFBundlePackageType</key>
@@ -15,11 +15,18 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>1.1</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ko</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ko</string>
+    </array>
+    <key>LSHasLocalizedDisplayName</key>
+    <true/>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSMultipleInstancesProhibited</key>
@@ -27,6 +34,6 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>녹음을 시작하면 마이크로 목소리를 녹음합니다. 이 Mac에서 한국어로 변환해 선택한 폴더에 저장합니다.</string>
+    <string>Voice Inbox records your voice when you start a recording, turns it into text on this Mac, and saves it to the folder you choose.</string>
 </dict>
 </plist>
