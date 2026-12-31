@@ -1,84 +1,92 @@
-# 말메모
+# Voice Inbox
 
-말하면 글 파일로 저장되는 Mac용 한국어 음성 메모 앱입니다. **녹음은 인터넷으로 보내지 않습니다.**
+**English** | [한국어](README.ko.md)
 
-![단축키를 누르고 말한 뒤 다시 누르면 글로 저장되는 순서](docs/steps.png)
+A voice memo app for Mac. Speak, and it saves a text file. **Your recordings never leave your Mac.**
 
-## 설치
+![Press the shortcut, speak, and press it again. The memo is saved as text.](docs/steps.svg)
 
-**터미널** 앱에 아래 한 줄을 붙여 넣고 Enter를 누르세요.
+It understands 14 languages: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, and Vietnamese.
+
+## Install
+
+Paste this line into the **Terminal** app and press Enter.
 
 ```sh
 curl -LsSf https://raw.githubusercontent.com/DongHyeon0729/voice-inbox/main/install.sh | sh
 ```
 
-| 항목 | 조건 |
+| Item | Requirement |
 | --- | --- |
-| Mac | Apple Silicon(M1 이후), macOS 15 이상 |
-| 빈 공간 | 약 4GB |
-| 내려받는 용량 | 처음 한 번 약 2.6GB |
+| Mac | Apple silicon (M1 or later), macOS 15 or later |
+| Free space | About 4 GB |
+| Download | About 2.6 GB, only the first time |
 
-내려받다가 끊기면 같은 줄을 다시 실행하세요. 이어서 받습니다.
+If the download stops, run the same line again. It continues where it stopped.
 
-업데이트할 때는 말메모를 종료하고 같은 줄을 실행합니다. 마이크 사용을 다시 물을 수 있습니다.
+To update, quit Voice Inbox and run the same line. Your Mac may ask for microphone access again.
 
-## 사용
+## Use
 
-1. **Control + Option + R**을 누르고 말합니다. 처음에는 마이크 사용을 허용합니다.
-2. 같은 키를 다시 누릅니다.
-3. 잠시 후 메뉴 막대의 아이콘을 누르고 **최근 메모 보기**를 선택합니다. 글 파일은 홈 폴더의 `inbox`에 있습니다.
+1. Press **Control + Option + R** and speak. The first time, allow microphone access.
+2. Press the same keys again.
+3. After a moment, click the icon in the menu bar and choose **Show Last Memo**. The text files are in the `inbox` folder of your home folder.
 
-글로 바뀌는 동안 다음 녹음을 시작해도 됩니다.
+You can start the next recording while the last one is being transcribed.
 
-## 설정
+## Settings
 
-메뉴 막대의 파형 아이콘을 누르세요.
+Click the waveform icon in the menu bar.
 
-| 메뉴 | 기능 |
+| Menu | What it does |
 | --- | --- |
-| 최근 메모 보기 | 방금 저장한 파일 찾기 |
-| 저장 폴더 변경 | 다음 녹음부터 다른 폴더에 저장(iCloud 같은 동기화 폴더를 선택하면 글이 업로드됨) |
-| SRT 자막도 저장 | 시간이 표시된 자막 파일을 함께 저장 |
-| 로그인 시 자동 실행 | Mac을 켜면 바로 사용 |
+| Show Last Memo | Shows the file that was just saved. |
+| Change Memo Folder | Saves the next recordings to another folder. If you choose a synced folder such as iCloud, the text is uploaded. |
+| Also Save SRT Subtitles | Also saves a subtitle file with times. |
+| Spoken Language | Sets the language you speak. At first it is the language of your Mac, if the app supports it. **Detect Automatically** can mistake very short memos for another language. |
+| Open at Login | Starts the app when you log in. |
+
+The menus are in Korean on a Mac set to Korean, and in English on every other Mac.
 
 <details>
-<summary>문제 해결</summary>
+<summary>Troubleshooting</summary>
 
-| 증상 | 해결 방법 |
+| Problem | Solution |
 | --- | --- |
-| 아이콘이 보이지 않습니다. | Spotlight에서 **말메모**를 다시 엽니다. |
-| 녹음이 시작되지 않습니다. | 메뉴의 **마이크 권한 설정 열기**에서 말메모를 허용합니다. |
-| 저장에 실패했습니다. | 저장 폴더를 바꾸고 **저장에 실패한 녹음 모두 현재 폴더에 저장**을 선택합니다. |
-| 음성을 인식하지 못했습니다. | **보관한 녹음 폴더 열기**에서 녹음 파일을 확인합니다. 직접 삭제할 때까지 남습니다. |
+| The icon is not in the menu bar. | Open **Voice Inbox** again from Spotlight. |
+| Recording does not start. | Choose **Open Microphone Settings** in the menu and allow Voice Inbox. |
+| The memo is in the wrong language. | Choose your language in **Spoken Language**. |
+| A memo was not saved. | Change the memo folder and choose **Save All Failed Recordings to the Current Folder**. |
+| No speech was recognized. | Choose **Open Kept Recordings** and listen to the recording. It stays there until you delete it. |
 
 </details>
 
 <details>
-<summary>삭제</summary>
+<summary>Uninstall</summary>
 
-1. 메뉴에서 **말메모 종료**를 선택합니다.
-2. 응용 프로그램 폴더의 **말메모**를 휴지통으로 옮깁니다.
-3. Finder에서 **이동 > 폴더로 이동**을 선택하고 `~/Library/Application Support/VoiceInbox`를 입력해 이 폴더도 휴지통으로 옮깁니다. 저장하지 못한 녹음이 `Pending` 폴더에 남아 있으면 먼저 옮겨 두세요.
+1. Choose **Quit Voice Inbox** in the menu.
+2. Move **Voice Inbox** from the Applications folder to the Trash.
+3. In Finder, choose **Go > Go to Folder**, enter `~/Library/Application Support/VoiceInbox`, and move that folder to the Trash too. If its `Pending` folder still has recordings that you want, move them out first.
 
-저장한 메모는 그대로 남습니다.
+Your saved memos stay where they are.
 
 </details>
 
 <details>
-<summary>개발</summary>
+<summary>Development</summary>
 
-Xcode 명령어 라인 도구가 필요합니다.
+You need the Xcode command line tools.
 
 ```sh
-./build.sh                                # .build/VoiceInbox.tar.gz를 만듭니다.
-./install.sh .build/VoiceInbox.tar.gz     # 만든 앱을 설치합니다.
-./Setup/check.sh                          # 합성한 한국어 음성으로 변환을 시험합니다.
+./build.sh                                # Makes .build/VoiceInbox.tar.gz.
+./install.sh .build/VoiceInbox.tar.gz     # Installs the app that you built.
+./Setup/check.sh                          # Transcribes synthetic Korean, English, and Japanese speech.
 ```
 
-말소리는 [Silero VAD](https://huggingface.co/mlx-community/silero-vad)로 찾고, 한국어는 [Cohere Transcribe 2](https://huggingface.co/mlx-community/cohere-transcribe-2.0-8bit)로 인식합니다.
+[Silero VAD](https://huggingface.co/mlx-community/silero-vad) finds the speech, and [Cohere Transcribe 2](https://huggingface.co/mlx-community/cohere-transcribe-2.0-8bit) turns it into text.
 
 </details>
 
-## 라이선스
+## License
 
-[MIT](LICENSE). 설치할 때 내려받는 모델과 프로그램에는 각각의 라이선스가 적용됩니다.
+[MIT](LICENSE). The models and programs that the installer downloads have their own licenses.
