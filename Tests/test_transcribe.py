@@ -135,6 +135,7 @@ class TranscriptionTests(unittest.TestCase):
         for first, second, expected in [
             ("今日は", "雨です", "今日は雨です\n"),
             ("今天，", "下雨", "今天，下雨\n"),
+            ("今天,", "下雨", "今天,下雨\n"),
             ("오늘은", "비가 와요", "오늘은 비가 와요\n"),
             ("I use", "日本語", "I use 日本語\n"),
         ]:

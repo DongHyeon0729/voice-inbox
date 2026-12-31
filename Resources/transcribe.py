@@ -101,7 +101,8 @@ def convert(audio, detector, load_model, subtitles, language):
                 if not text:
                     continue
                 if lines and offset - previous_end < 0.5 and not lines[-1].endswith(SENTENCE_ENDS):
-                    unspaced = UNSPACED.match(lines[-1][-1]) and UNSPACED.match(text[0])
+                    # The model also writes ASCII commas in Chinese.
+                    unspaced = UNSPACED.match(lines[-1].rstrip(",:;")[-1:]) and UNSPACED.match(text[0])
                     lines[-1] += ("" if unspaced else " ") + text
                 else:
                     lines.append(text)
