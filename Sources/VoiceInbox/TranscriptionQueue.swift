@@ -26,7 +26,6 @@ final class TranscriptionQueue {
     func begin(in folder: URL, subtitles: Bool) throws -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
         let name = formatter.string(from: Date()) + "_" + UUID().uuidString.prefix(8).lowercased()
         let info = Recording(name: name, folder: folder, subtitles: subtitles)

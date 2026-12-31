@@ -31,6 +31,22 @@ struct QueueTests {
         Issue.record("Conversion did not complete")
     }
 
+    @Test func recordingsAreNamedInTheTimeZoneOfTheMac() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let usual = NSTimeZone.default
+        NSTimeZone.default = try #require(TimeZone(secondsFromGMT: -11 * 3600))
+        defer { NSTimeZone.default = usual }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd_HH"
+        let before = formatter.string(from: Date())
+        let audio = try makeQueue(root).begin(in: root, subtitles: false)
+        let after = formatter.string(from: Date())
+        let name = audio.deletingLastPathComponent().lastPathComponent
+        #expect(name.hasPrefix(before) || name.hasPrefix(after))
+    }
+
     @Test func testQueuedRecordingsKeepTheirOwnFolderAndSubtitleChoice() async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
