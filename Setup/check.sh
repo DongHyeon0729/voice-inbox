@@ -6,6 +6,11 @@ export SAMPLE_SCRIPT="${1:-$PWD/Resources/transcribe.py}"
 if ! pgrep -x VoiceInbox >/dev/null; then
     export CHECK_HOTKEY=1
 fi
-cp Tests/sample.txt "$SAMPLE_DIR/original.txt"
-say -v Yuna -o "$SAMPLE_DIR/sample.wav" --file-format=WAVE --data-format=LEI16@16000 -f Tests/sample.txt
+sample() { # language code, voice, text file
+    cp "$3" "$SAMPLE_DIR/$1.txt"
+    say -v "$2" -o "$SAMPLE_DIR/$1.wav" --file-format=WAVE --data-format=LEI16@16000 -f "$3"
+}
+sample ko Yuna Tests/sample.txt
+sample en Samantha Tests/sample-en.txt
+sample ja Kyoko Tests/sample-ja.txt
 ./test.sh
