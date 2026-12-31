@@ -1,6 +1,12 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+minimum="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
+# install.sh rejects old systems before downloading, so it cannot read the plist.
+if ! grep -qx "minimum_macos=${minimum%%.*}" install.sh; then
+    echo "install.sh and Resources/Info.plist disagree on the minimum macOS version." >&2
+    exit 1
+fi
 swift build -c release
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
