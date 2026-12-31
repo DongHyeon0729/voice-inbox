@@ -11,12 +11,13 @@ struct QueueTests {
     }
 
     private func makeQueue(_ root: URL) -> TranscriptionQueue {
-        TranscriptionQueue(support: root) { input, subtitles in
+        TranscriptionQueue(support: root) { input, recording in
             let work = input.deletingLastPathComponent()
             let data = try Data(contentsOf: input)
             if data.isEmpty { return false }
             try data.write(to: work.appendingPathComponent("result.txt"))
-            if subtitles {
+            try Data(recording.language.rawValue.utf8).write(to: root.appendingPathComponent("heard"))
+            if recording.subtitles {
                 try Data("cue".utf8).write(to: work.appendingPathComponent("result.srt"))
             }
             return true
@@ -41,10 +42,50 @@ struct QueueTests {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH"
         let before = formatter.string(from: Date())
-        let audio = try makeQueue(root).begin(in: root, subtitles: false)
+        let audio = try makeQueue(root).begin(in: root, subtitles: false, language: .english)
         let after = formatter.string(from: Date())
         let name = audio.deletingLastPathComponent().lastPathComponent
         #expect(name.hasPrefix(before) || name.hasPrefix(after))
+    }
+
+    @Test(arguments: [
+        (["ko-KR", "en-KR"], SpokenLanguage.korean), (["zh-Hant-TW"], .chinese), (["pt-BR"], .portuguese),
+        (["en-US"], .english), (["hi-IN", "en-IN"], .automatic), (["kok-IN"], .automatic), ([], .automatic),
+    ])
+    func theSpokenLanguageStartsAsTheFirstLanguageOfTheMac(_ languages: [String], expected: SpokenLanguage) {
+        #expect(SpokenLanguage.preferred(among: languages) == expected)
+    }
+
+    @Test func aRetriedRecordingKeepsItsLanguage() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let folder = root.appendingPathComponent("missing")
+        let audio = try queue.begin(in: folder, subtitles: false, language: .german)
+        try Data("Hallo".utf8).write(to: audio)
+        queue.enqueue(audio)
+        try await drain(queue)
+        #expect(queue.hasFailures)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("heard"))
+        queue.retry(in: root)
+        try await drain(queue)
+        #expect(!queue.hasFailures)
+        #expect(try String(contentsOf: root.appendingPathComponent("heard")) == "de")
+    }
+
+    @Test func aRecordingLeftByVersionOneIsTranscribedAsKorean() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let work = queue.pendingFolder.appendingPathComponent("old")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let job = #"{"name":"old","folder":"\#(root.absoluteString)","subtitles":false}"#
+        try Data(job.utf8).write(to: work.appendingPathComponent("job.json"))
+        try Data("memo".utf8).write(to: work.appendingPathComponent("audio.wav"))
+        queue.restore()
+        try await drain(queue)
+        #expect(!queue.hasFailures)
+        #expect(try String(contentsOf: root.appendingPathComponent("heard")) == "ko")
     }
 
     @Test func testQueuedRecordingsKeepTheirOwnFolderAndSubtitleChoice() async throws {
@@ -53,10 +94,10 @@ struct QueueTests {
         let queue = makeQueue(root)
         let other = root.appendingPathComponent("second folder")
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)
-        let one = try queue.begin(in: root, subtitles: false)
+        let one = try queue.begin(in: root, subtitles: false, language: .english)
         try Data("first".utf8).write(to: one)
         queue.enqueue(one)
-        let two = try queue.begin(in: other, subtitles: true)
+        let two = try queue.begin(in: other, subtitles: true, language: .english)
         try Data("second".utf8).write(to: two)
         queue.enqueue(two)
         try await drain(queue)
@@ -78,7 +119,7 @@ struct QueueTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = root.appendingPathComponent("temporary")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-        let audio = try makeQueue(root).begin(in: folder, subtitles: false)
+        let audio = try makeQueue(root).begin(in: folder, subtitles: false, language: .english)
         try Data("resume".utf8).write(to: audio)
         try FileManager.default.removeItem(at: folder)
         let queue = makeQueue(root)
@@ -86,7 +127,7 @@ struct QueueTests {
         try await drain(queue)
         #expect(queue.hasFailures)
         #expect(FileManager.default.fileExists(atPath: audio.path))
-        let active = try queue.begin(in: root, subtitles: false)
+        let active = try queue.begin(in: root, subtitles: false, language: .english)
         try Data("recording".utf8).write(to: active)
         queue.retry(in: root)
         try await drain(queue)
@@ -102,7 +143,7 @@ struct QueueTests {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let queue = makeQueue(root)
-        let audio = try queue.begin(in: root, subtitles: true)
+        let audio = try queue.begin(in: root, subtitles: true, language: .english)
         try Data().write(to: audio)
         queue.enqueue(audio)
         try await drain(queue)
@@ -121,7 +162,7 @@ struct QueueTests {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let queue = makeQueue(root)
-        let audio = try queue.begin(in: root, subtitles: true)
+        let audio = try queue.begin(in: root, subtitles: true, language: .english)
         let base = root.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent)
         let link = base.appendingPathExtension("txt")
         let fs = FileManager.default
@@ -140,7 +181,7 @@ struct QueueTests {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let queue = makeQueue(root)
-        let audio = try queue.begin(in: root, subtitles: subtitles)
+        let audio = try queue.begin(in: root, subtitles: subtitles, language: .english)
         let base = root.appendingPathComponent(audio.deletingLastPathComponent().lastPathComponent)
         let conflict = base.appendingPathExtension(ext)
         let other = base.appendingPathExtension(ext == "txt" ? "srt" : "txt")

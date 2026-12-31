@@ -21,6 +21,8 @@
 "Change Memo Folder…" = "저장 폴더 변경…";
 "Also Save SRT Subtitles" = "SRT 자막도 저장";
 "Open Login Items Settings…" = "로그인 항목 설정 열기…";
+"Spoken Language" = "말하는 언어";
+"Detect Automatically" = "자동 감지";
 "Open at Login" = "로그인 시 자동 실행";
 "Quit Voice Inbox" = "말메모 종료";
 "Voice Inbox" = "말메모";

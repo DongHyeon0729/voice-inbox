@@ -42,7 +42,7 @@ class TranscriptionTests(unittest.TestCase):
         }])
         model = Mock()
         model.generate.return_value = result
-        self.assertEqual(convert(self.audio, self.vad, lambda: model, True), 0)
+        self.assertEqual(convert(self.audio, self.vad, lambda: model, True, "en"), 0)
         self.assertEqual(self.text.read_text().splitlines(), ["One. Two.", "One. Two."])
         self.assertIn("1\n00:00:01,250 --> 00:00:01,750\nOne.", self.srt.read_text())
         self.assertIn("4\n00:01:06,000 --> 00:01:06,750\nTwo.", self.srt.read_text())
@@ -54,39 +54,46 @@ class TranscriptionTests(unittest.TestCase):
             "text": "Keep this.", "start": 0, "end": 1,
             "words": [{"word": "Keep", "start": 0, "end": 0.4}],
         }])
-        self.assertEqual(convert(self.audio, self.vad, lambda: model, True), 0)
+        self.assertEqual(convert(self.audio, self.vad, lambda: model, True, "en"), 0)
         self.assertIn("00:00:00,000 --> 00:00:01,000\nKeep this.", self.srt.read_text())
 
     def test_only_text_by_default(self):
         self.record([2000] * RATE)
         model = Mock()
         model.generate.return_value = SimpleNamespace(segments=[{"text": "Only"}, {"text": "text."}])
-        self.assertEqual(convert(self.audio, self.vad, lambda: model, False), 0)
+        self.assertEqual(convert(self.audio, self.vad, lambda: model, False, "en"), 0)
         self.assertEqual(self.text.read_text(), "Only text.\n")
         self.assertFalse(self.srt.exists())
+
+    def test_the_model_is_asked_for_the_chosen_language(self):
+        self.record([2000] * RATE)
+        model = Mock()
+        model.generate.return_value = SimpleNamespace(segments=[{"text": "Hallo."}])
+        convert(self.audio, self.vad, lambda: model, False, "de")
+        self.assertEqual(model.generate.call_args.kwargs["language"], "de")
 
     def test_noise_is_not_a_transcript(self):
         self.record([15] * RATE)
         self.vad.get_speech_timestamps.side_effect = lambda *args, **kwargs: []
-        self.assertEqual(convert(self.audio, self.vad, self.fail, True), 3)
+        self.assertEqual(convert(self.audio, self.vad, self.fail, True, "en"), 3)
         self.assertFalse(self.text.exists())
         self.assertFalse(self.srt.exists())
 
     def test_wrong_sample_rate_and_truncation_are_errors(self):
         self.record([0] * RATE, rate=8000)
         with self.assertRaises(ValueError):
-            convert(self.audio, self.vad, self.fail, False)
+            convert(self.audio, self.vad, self.fail, False, "en")
         self.record([0] * RATE)
         self.audio.write_bytes(self.audio.read_bytes()[:-1024])
         with self.assertRaises(ValueError):
-            convert(self.audio, self.vad, self.fail, False)
+            convert(self.audio, self.vad, self.fail, False, "en")
 
     def transcript(self, *segments, spans=1, subtitles=True):
         self.record([2000] * RATE)
         self.vad.get_speech_timestamps.side_effect = lambda data, **_: [{"start": 0, "end": len(data)}] * spans
         model = Mock()
         model.generate.side_effect = [SimpleNamespace(segments=[s]) for s in segments]
-        self.assertEqual(convert(self.audio, self.vad, lambda: model, subtitles), 0)
+        self.assertEqual(convert(self.audio, self.vad, lambda: model, subtitles, "en"), 0)
         if subtitles:
             return [cue.split("\n", 2)[2].strip() for cue in self.srt.read_text().split("\n\n")]
         return self.text.read_text()

@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class TranscriptionQueue {
-    typealias Recognize = @Sendable (URL, Bool) throws -> Bool
+    typealias Recognize = @Sendable (URL, Recording) throws -> Bool
 
     let pendingFolder: URL
     var onChange: (() -> Void)?
@@ -23,12 +23,12 @@ final class TranscriptionQueue {
         self.recognize = recognize
     }
 
-    func begin(in folder: URL, subtitles: Bool) throws -> URL {
+    func begin(in folder: URL, subtitles: Bool, language: SpokenLanguage) throws -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
         let name = formatter.string(from: Date()) + "_" + UUID().uuidString.prefix(8).lowercased()
-        let info = Recording(name: name, folder: folder, subtitles: subtitles)
+        let info = Recording(name: name, folder: folder, subtitles: subtitles, language: language)
         let work = pendingFolder.appendingPathComponent(name, isDirectory: true)
         let fs = FileManager.default
         try fs.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -77,7 +77,9 @@ final class TranscriptionQueue {
             do {
                 let manifest = audio.deletingLastPathComponent().appendingPathComponent("job.json")
                 let previous = try JSONDecoder().decode(Recording.self, from: Data(contentsOf: manifest))
-                let info = Recording(name: previous.name, folder: folder, subtitles: previous.subtitles)
+                let info = Recording(
+                    name: previous.name, folder: folder, subtitles: previous.subtitles,
+                    language: previous.language)
                 try JSONEncoder().encode(info).write(to: manifest, options: .atomic)
                 enqueue(audio)
             } catch {
@@ -111,7 +113,7 @@ final class TranscriptionQueue {
             guard info.name == work.lastPathComponent, info.folder.isFileURL else {
                 return .failed(String(localized: "Could not read the details of the recording."))
             }
-            guard try recognize(audio, info.subtitles) else {
+            guard try recognize(audio, info) else {
                 let kept = work.deletingLastPathComponent().appendingPathComponent(info.name + ".wav")
                 try fs.moveItem(at: audio, to: kept)
                 cleanUp(work)

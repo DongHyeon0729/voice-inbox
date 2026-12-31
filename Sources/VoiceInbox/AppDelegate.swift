@@ -35,6 +35,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         set { UserDefaults.standard.set(newValue, forKey: "subtitles") }
     }
 
+    private var language: SpokenLanguage {
+        get {
+            UserDefaults.standard.string(forKey: "language").flatMap(SpokenLanguage.init)
+                ?? .preferred(among: Locale.preferredLanguages)
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "language") }
+    }
+
     init(queue: TranscriptionQueue) {
         self.queue = queue
         super.init()
@@ -121,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
     private func startRecording() {
         let audio: URL
         do {
-            audio = try queue.begin(in: folder, subtitles: subtitles)
+            audio = try queue.begin(in: folder, subtitles: subtitles, language: language)
         } catch {
             result = .failed(String(localized: "Could not create the recording. Check your free disk space."))
             refresh()
@@ -316,9 +324,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         let change = add(String(localized: "Change Memo Folder…"), #selector(chooseFolder))
         let srt = add(String(localized: "Also Save SRT Subtitles"), #selector(toggleSubtitles))
         srt.state = subtitles ? .on : .off
+        let spoken = menu.addItem(withTitle: String(localized: "Spoken Language"), action: nil, keyEquivalent: "")
+        spoken.submenu = languageMenu()
         if case .recording = capture {
             change.isEnabled = false
             srt.isEnabled = false
+            spoken.isEnabled = false
         }
 
         menu.addItem(.separator())
@@ -326,6 +337,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         let title = login == .requiresApproval ? String(localized: "Open Login Items Settings…") : String(localized: "Open at Login")
         add(title, #selector(toggleLogin)).state = login == .enabled ? .on : .off
         add(String(localized: "Quit Voice Inbox"), #selector(quit))
+    }
+
+    private func languageMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let current = language
+        func add(_ title: String, _ choice: SpokenLanguage) {
+            let item = menu.addItem(withTitle: title, action: #selector(chooseLanguage), keyEquivalent: "")
+            item.target = self
+            item.representedObject = choice.rawValue
+            item.state = choice == current ? .on : .off
+        }
+        add(String(localized: "Detect Automatically"), .automatic)
+        menu.addItem(.separator())
+        let interface = Locale(identifier: Bundle.main.preferredLocalizations[0])
+        SpokenLanguage.allCases.filter { $0 != .automatic }
+            .map { (name: interface.localizedString(forLanguageCode: $0.rawValue) ?? $0.rawValue, choice: $0) }
+            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+            .forEach { add($0.name, $0.choice) }
+        return menu
+    }
+
+    @objc private func chooseLanguage(_ item: NSMenuItem) {
+        guard let code = item.representedObject as? String, let choice = SpokenLanguage(rawValue: code) else { return }
+        language = choice
+        refresh()
     }
 
     @objc private func openPermissions() {

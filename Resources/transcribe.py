@@ -85,7 +85,7 @@ def timestamp(seconds):
     return f"{hour:02}:{minute:02}:{second:02},{ms:03}"
 
 
-def convert(audio, detector, load_model, subtitles):
+def convert(audio, detector, load_model, subtitles, language):
     lines, cues = [], []
     model = None
     previous_end = 0
@@ -94,7 +94,7 @@ def convert(audio, detector, load_model, subtitles):
             if model is None:
                 model = load_model()
             result = model.generate(
-                samples, language="ko", transcript_mode="clean", word_timestamps=subtitles
+                samples, language=language, transcript_mode="clean", word_timestamps=subtitles
             )
             for segment in result.segments:
                 text = segment["text"].strip()
@@ -123,6 +123,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("model", type=Path)
     parser.add_argument("audio", type=Path)
+    parser.add_argument("--language", required=True)
     parser.add_argument("--srt", action="store_true")
     args = parser.parse_args()
 
@@ -130,7 +131,7 @@ def main():
     from mlx_audio import stt, vad
 
     detector = vad.load(args.model / "vad", strict=True)
-    return convert(args.audio, detector, lambda: stt.load(args.model, strict=True), args.srt)
+    return convert(args.audio, detector, lambda: stt.load(args.model, strict=True), args.srt, args.language)
 
 
 if __name__ == "__main__":

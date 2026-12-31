@@ -35,8 +35,8 @@ struct IntegrationTests {
         let engine = LocalTranscriber(
             support: URL.applicationSupportDirectory.appendingPathComponent("VoiceInbox"),
             script: URL(fileURLWithPath: script))
-        let queue = TranscriptionQueue(support: folder) { try engine.recognize($0, subtitles: $1) }
-        let audio = try queue.begin(in: folder, subtitles: true)
+        let queue = TranscriptionQueue(support: folder) { try engine.recognize($0, $1) }
+        let audio = try queue.begin(in: folder, subtitles: true, language: .korean)
         try FileManager.default.copyItem(at: folder.appendingPathComponent("sample.wav"), to: audio)
         var saved: URL?
         queue.onFinish = { if case .saved(let file) = $0 { saved = file } }

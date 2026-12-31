@@ -4,11 +4,12 @@ struct LocalTranscriber: Sendable {
     let support: URL
     let script: URL
 
-    func recognize(_ audio: URL, subtitles: Bool) throws -> Bool {
+    func recognize(_ audio: URL, _ recording: Recording) throws -> Bool {
         let process = Process()
         process.executableURL = support.appendingPathComponent("runtime/bin/python")
-        process.arguments = ["-I", script.path, support.appendingPathComponent("model").path, audio.path]
-            + (subtitles ? ["--srt"] : [])
+        process.arguments = ["-I", script.path, support.appendingPathComponent("model").path, audio.path,
+            "--language", recording.language.rawValue]
+            + (recording.subtitles ? ["--srt"] : [])
         process.environment = [
             "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
             "PATH": "/usr/bin:/bin",
