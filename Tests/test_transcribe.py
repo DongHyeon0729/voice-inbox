@@ -117,6 +117,10 @@ class TranscriptionTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self.transcript(self.segment(text, words)), expected)
 
+    def test_a_decimal_point_does_not_end_a_caption(self):
+        segment = self.segment("体温は36.8度でした。元気.です", ["体温", "は", "36.", "8度", "でした", "元気.", "です"])
+        self.assertEqual(self.transcript(segment), ["体温は36.8度でした。", "元気.", "です"])
+
     def test_french_spaced_punctuation_stays_with_its_words(self):
         segment = self.segment(
             "Comment voulez-vous l'agrandir ? Je ne sais pas.",

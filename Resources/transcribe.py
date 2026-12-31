@@ -65,8 +65,10 @@ def captions(segment):
     end = words[0]["end"]
     for word, here, following in zip(words[1:], starts[1:], starts[2:] + [len(text)]):
         line = text[begin:here].strip()
+        # In Japanese and Chinese the model splits 36.8 into two words.
+        decimal = re.match(r"\.[0-9A-Za-z]", text[here - 1:])
         if (
-            line.endswith(SENTENCE_ENDS)
+            line.endswith(SENTENCE_ENDS) and not decimal
             or len(text[begin:following].strip()) > 30
             or word["start"] - end > 0.8
             or word["end"] - start > 6
