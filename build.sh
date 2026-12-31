@@ -13,10 +13,12 @@ trap 'rm -rf "$stage"' EXIT
 bundle="$stage/말메모.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources" "$stage/Setup"
 cp .build/release/VoiceInbox "$bundle/Contents/MacOS/"
+# Debug symbols and tar owners would publish the account name and folders of this Mac.
+strip -S "$bundle/Contents/MacOS/VoiceInbox"
 cp Resources/Info.plist "$bundle/Contents/"
 cp Resources/AppIcon.icns Resources/transcribe.py "$bundle/Contents/Resources/"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
 cp Setup/prepare.sh Setup/requirements.txt Setup/model.sha256 "$stage/Setup/"
-COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf .build/VoiceInbox.tar.gz -C "$stage" 말메모.app Setup
+COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs --uid 0 --gid 0 --uname '' --gname '' -czf .build/VoiceInbox.tar.gz -C "$stage" 말메모.app Setup
 echo "Built $PWD/.build/VoiceInbox.tar.gz"

@@ -12,7 +12,7 @@ fail() {
 }
 
 fetch() {
-    curl -fL --retry 3 --proto '=https' "$@"
+    curl -fL --proto '=https' "$@"
 }
 
 cleanup() {
@@ -22,12 +22,22 @@ cleanup() {
     fi
     rm -rf "$stage"
     if [ "$status" != 0 ]; then
-        echo "설치를 마치지 못했습니다. 같은 명령을 다시 실행하고, 계속 실패하면 위에 표시된 내용을 알려 주세요." >&2
+        echo "설치를 마치지 못했습니다. 같은 명령을 다시 실행하고, 계속 실패하면 위에 표시된 내용을 https://github.com/DongHyeon0729/voice-inbox/issues 에 남겨 주세요." >&2
+    fi
+}
+
+require_closed() {
+    if pgrep -x VoiceInbox >/dev/null; then
+        fail "말메모가 실행 중입니다. 메뉴 막대에서 말메모를 종료한 뒤 다시 실행하세요."
     fi
 }
 
 main() {
     applications="${VOICE_INBOX_APPLICATIONS:-/Applications}"
+    if [ ! -w "$applications" ]; then
+        applications="$HOME/Applications"
+        mkdir -p "$applications"
+    fi
     app="$applications/말메모.app"
 
     # uname -m reports x86_64 under Rosetta.
@@ -38,14 +48,9 @@ main() {
     if [ "${version%%.*}" -lt "$minimum_macos" ]; then
         fail "macOS $minimum_macos 이상이 필요합니다. 현재 버전은 $version 입니다. macOS를 업데이트한 뒤 다시 실행하세요."
     fi
-    if pgrep -x VoiceInbox >/dev/null; then
-        fail "말메모가 실행 중입니다. 메뉴 막대에서 말메모를 종료한 뒤 다시 실행하세요."
-    fi
+    require_closed
     if [ -e "$app" ] && [ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null)" != com.eastchord.VoiceInbox ]; then
         fail "$app 위치에 다른 앱이 있어 설치를 중단했습니다."
-    fi
-    if [ ! -w "$applications" ]; then
-        fail "$applications 폴더에 쓸 권한이 없습니다. 관리자 계정에서 실행하세요."
     fi
 
     stage="$(mktemp -d)"
@@ -65,15 +70,15 @@ main() {
     bundle="$stage/release/말메모.app"
     codesign --verify --strict "$bundle"
 
-    if ! command -v uv >/dev/null; then
-        echo "설치 도구(uv)를 임시 폴더에 다운로드합니다."
-        fetch -sS "$uv_installer" -o "$stage/uv-install.sh"
-        UV_UNMANAGED_INSTALL="$stage/uv" sh "$stage/uv-install.sh" --quiet
-        PATH="$stage/uv:$PATH"
-    fi
+    echo "설치 도구(uv)를 임시 폴더에 다운로드합니다."
+    fetch -sS "$uv_installer" -o "$stage/uv-install.sh"
+    UV_UNMANAGED_INSTALL="$stage/uv" sh "$stage/uv-install.sh" --quiet
+    PATH="$stage/uv:$PATH"
+    export UV_CACHE_DIR="$stage/uv-cache"
     "$stage/release/Setup/prepare.sh"
 
     echo "말메모를 $applications 폴더에 설치합니다."
+    require_closed
     if [ -d "$app" ]; then
         mv "$app" "$stage/previous.app"
     fi

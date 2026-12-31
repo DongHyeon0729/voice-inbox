@@ -1,6 +1,6 @@
 # 말메모
 
-말하면 글 파일로 저장되는 Mac용 한국어 음성 메모 앱입니다. **녹음은 Mac 밖으로 나가지 않습니다.**
+말하면 글 파일로 저장되는 Mac용 한국어 음성 메모 앱입니다. **녹음은 인터넷으로 보내지 않습니다.**
 
 ![단축키를 누르고 말한 뒤 다시 누르면 글로 저장되는 순서](docs/steps.png)
 
@@ -12,19 +12,21 @@
 curl -LsSf https://raw.githubusercontent.com/DongHyeon0729/voice-inbox/main/install.sh | sh
 ```
 
-| 필요한 것 | |
+| 항목 | 조건 |
 | --- | --- |
 | Mac | Apple Silicon(M1 이후), macOS 15 이상 |
 | 빈 공간 | 약 4GB |
 | 내려받는 용량 | 처음 한 번 약 2.6GB |
 
-업데이트할 때는 말메모를 종료하고 같은 줄을 실행합니다.
+내려받다가 끊기면 같은 줄을 다시 실행하세요. 이어서 받습니다.
+
+업데이트할 때는 말메모를 종료하고 같은 줄을 실행합니다. 마이크 사용을 다시 물을 수 있습니다.
 
 ## 사용
 
 1. **Control + Option + R**을 누르고 말합니다. 처음에는 마이크 사용을 허용합니다.
 2. 같은 키를 다시 누릅니다.
-3. 메뉴 막대에 체크 표시가 나타나면 `inbox` 폴더에 글 파일이 저장된 것입니다.
+3. 잠시 후 메뉴 막대의 아이콘을 누르고 **최근 메모 보기**를 선택합니다. 글 파일은 홈 폴더의 `inbox`에 있습니다.
 
 글로 바뀌는 동안 다음 녹음을 시작해도 됩니다.
 
@@ -35,7 +37,7 @@ curl -LsSf https://raw.githubusercontent.com/DongHyeon0729/voice-inbox/main/inst
 | 메뉴 | 기능 |
 | --- | --- |
 | 최근 메모 보기 | 방금 저장한 파일 찾기 |
-| 저장 폴더 변경 | 다음 녹음부터 다른 폴더에 저장 |
+| 저장 폴더 변경 | 다음 녹음부터 다른 폴더에 저장(iCloud 같은 동기화 폴더를 선택하면 글이 업로드됨) |
 | SRT 자막도 저장 | 시간이 표시된 자막 파일을 함께 저장 |
 | 로그인 시 자동 실행 | Mac을 켜면 바로 사용 |
 
@@ -47,7 +49,7 @@ curl -LsSf https://raw.githubusercontent.com/DongHyeon0729/voice-inbox/main/inst
 | 아이콘이 보이지 않습니다. | Spotlight에서 **말메모**를 다시 엽니다. |
 | 녹음이 시작되지 않습니다. | 메뉴의 **마이크 권한 설정 열기**에서 말메모를 허용합니다. |
 | 저장에 실패했습니다. | 저장 폴더를 바꾸고 **저장에 실패한 녹음 모두 현재 폴더에 저장**을 선택합니다. |
-| 음성을 인식하지 못했습니다. | **보관한 녹음 폴더 열기**에서 녹음 파일을 확인합니다. |
+| 음성을 인식하지 못했습니다. | **보관한 녹음 폴더 열기**에서 녹음 파일을 확인합니다. 직접 삭제할 때까지 남습니다. |
 
 </details>
 
@@ -65,7 +67,7 @@ curl -LsSf https://raw.githubusercontent.com/DongHyeon0729/voice-inbox/main/inst
 <details>
 <summary>개발</summary>
 
-Xcode 명령어 라인 도구와 [uv](https://docs.astral.sh/uv/)가 필요합니다.
+Xcode 명령어 라인 도구가 필요합니다.
 
 ```sh
 ./build.sh                                # .build/VoiceInbox.tar.gz를 만듭니다.
