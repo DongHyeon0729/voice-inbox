@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 253" font-family="-apple-system, 'Segoe UI', 'Noto Sans', sans-serif" text-anchor="middle" fill="#1d1d1f">
+  <rect width="1100" height="253" fill="#fff"/>
+
+  <defs>
+    <g id="keys" font-size="18" font-weight="500">
+      <g fill="#98989d" stroke="#98989d" stroke-width="1.5">
+        <rect x="50" y="87" width="81" height="50" rx="9"/>
+        <rect x="142" y="87" width="76" height="50" rx="9"/>
+        <rect x="229" y="87" width="35" height="50" rx="9"/>
+      </g>
+      <g fill="#fff" stroke="#98989d" stroke-width="1.5">
+        <rect x="50" y="84" width="81" height="50" rx="9"/>
+        <rect x="142" y="84" width="76" height="50" rx="9"/>
+        <rect x="229" y="84" width="35" height="50" rx="9"/>
+      </g>
+      <text x="90.5" y="114">control</text>
+      <text x="180" y="114">option</text>
+      <text x="246.5" y="114">R</text>
+    </g>
+  </defs>
+
+  <use href="#keys"/>
+  <circle cx="364.5" cy="110" r="18" fill="none" stroke="#e9493f" stroke-width="3"/>
+  <circle cx="364.5" cy="110" r="7.5" fill="#e9493f"/>
+  <text x="449" y="119" font-size="35">00:07</text>
+  <use href="#keys" x="524"/>
+  <rect x="846" y="67.5" width="194" height="85" rx="3" fill="#fff" stroke="#98989d" stroke-width="1.5"/>
+  <g font-size="17" text-anchor="start">
+    <text x="862" y="103">The save button is</text>
+    <text x="862" y="129">too small.</text>
+  </g>
+
+  <g font-size="20" font-weight="600">
+    <text x="157" y="212"><tspan fill="#b3312c">1</tspan> Press</text>
+    <text x="419" y="212"><tspan fill="#b3312c">2</tspan> Speak</text>
+    <text x="681" y="212"><tspan fill="#b3312c">3</tspan> Press again</text>
+    <text x="943" y="212"><tspan fill="#b3312c">4</tspan> Saved as text</text>
+  </g>
+</svg>

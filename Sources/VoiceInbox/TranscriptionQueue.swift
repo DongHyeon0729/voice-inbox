@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class TranscriptionQueue {
-    typealias Recognize = @Sendable (URL, Bool) throws -> Bool
+    typealias Recognize = @Sendable (URL, Recording) throws -> Bool
 
     let pendingFolder: URL
     var onChange: (() -> Void)?
@@ -23,13 +23,12 @@ final class TranscriptionQueue {
         self.recognize = recognize
     }
 
-    func begin(in folder: URL, subtitles: Bool) throws -> URL {
+    func begin(in folder: URL, subtitles: Bool, language: SpokenLanguage) throws -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
         let name = formatter.string(from: Date()) + "_" + UUID().uuidString.prefix(8).lowercased()
-        let info = Recording(name: name, folder: folder, subtitles: subtitles)
+        let info = Recording(name: name, folder: folder, subtitles: subtitles, language: language)
         let work = pendingFolder.appendingPathComponent(name, isDirectory: true)
         let fs = FileManager.default
         try fs.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -69,7 +68,7 @@ final class TranscriptionQueue {
                 enqueue(audio)
             }
         } catch {
-            onFinish?(.failed("보관한 녹음 폴더를 열 수 없습니다."))
+            onFinish?(.failed(String(localized: "Could not open the folder of kept recordings.")))
         }
     }
 
@@ -78,11 +77,13 @@ final class TranscriptionQueue {
             do {
                 let manifest = audio.deletingLastPathComponent().appendingPathComponent("job.json")
                 let previous = try JSONDecoder().decode(Recording.self, from: Data(contentsOf: manifest))
-                let info = Recording(name: previous.name, folder: folder, subtitles: previous.subtitles)
+                let info = Recording(
+                    name: previous.name, folder: folder, subtitles: previous.subtitles,
+                    language: previous.language)
                 try JSONEncoder().encode(info).write(to: manifest, options: .atomic)
                 enqueue(audio)
             } catch {
-                onFinish?(.failed("보관한 녹음의 저장 위치를 변경할 수 없습니다."))
+                onFinish?(.failed(String(localized: "Could not change where a kept recording is saved.")))
             }
         }
     }
@@ -110,16 +111,16 @@ final class TranscriptionQueue {
             let data = try Data(contentsOf: work.appendingPathComponent("job.json"))
             info = try JSONDecoder().decode(Recording.self, from: data)
             guard info.name == work.lastPathComponent, info.folder.isFileURL else {
-                return .failed("녹음 정보를 확인할 수 없습니다.")
+                return .failed(String(localized: "Could not read the details of the recording."))
             }
-            guard try recognize(audio, info.subtitles) else {
+            guard try recognize(audio, info) else {
                 let kept = work.deletingLastPathComponent().appendingPathComponent(info.name + ".wav")
                 try fs.moveItem(at: audio, to: kept)
                 cleanUp(work)
                 return .noSpeech
             }
         } catch {
-            return .failed("한국어로 변환하지 못했습니다. 녹음은 보관했습니다.")
+            return .failed(String(localized: "Could not transcribe. The recording was kept."))
         }
         do {
             let inbox = fs.homeDirectoryForCurrentUser.appendingPathComponent("inbox")
@@ -135,11 +136,11 @@ final class TranscriptionQueue {
                 let source = work.appendingPathComponent("result." + ext)
                 let destination = base.appendingPathExtension(ext)
                 let data = try Data(contentsOf: source)
-                guard !data.isEmpty else { return .failed("변환한 파일에 내용이 없습니다.") }
+                guard !data.isEmpty else { return .failed(String(localized: "The transcript is empty.")) }
                 if let attributes = try? fs.attributesOfItem(atPath: destination.path) {
                     guard attributes[.type] as? FileAttributeType == .typeRegular,
                           try Data(contentsOf: destination) == data else {
-                        return .failed("같은 이름의 파일이 있습니다. 다른 폴더에 다시 저장하세요.")
+                        return .failed(String(localized: "A file with the same name exists. Save to another folder."))
                     }
                     continue
                 }
@@ -153,7 +154,7 @@ final class TranscriptionQueue {
             cleanUp(work)
             return .saved(base.appendingPathExtension("txt"))
         } catch {
-            return .failed("저장 폴더를 확인한 뒤 다시 시도하세요. 녹음은 보관했습니다.")
+            return .failed(String(localized: "Could not save the memo. Check the memo folder and try again. The recording was kept."))
         }
     }
 }

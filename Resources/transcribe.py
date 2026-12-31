@@ -1,12 +1,15 @@
 import argparse
 import os
+import re
 import wave
 from pathlib import Path
 
 import numpy as np
 
 RATE = 16_000
-SENTENCE_ENDS = (".", "?", "!")
+SENTENCE_ENDS = (".", "?", "!", "。", "？", "！", "؟")
+# Chinese characters, kana and their punctuation, which are written without spaces.
+UNSPACED = re.compile("[\u3000-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uff9f\U00020000-\U0003ffff]")
 
 
 def speech_spans(source, detector):
@@ -39,28 +42,42 @@ def speech_spans(source, detector):
             yield (offset + start) / RATE, samples[start:end]
 
 
+def word_starts(text, words):
+    starts, position = [], 0
+    for word in words:
+        found = text.find(word["word"], position)
+        # A letter or digit that no word covers belongs to a word without a time.
+        if found < 0 or any(map(str.isalnum, text[position:found])):
+            return None
+        starts.append(found)
+        position = found + len(word["word"])
+    return None if any(map(str.isalnum, text[position:])) else starts
+
+
 def captions(segment):
-    words = segment["words"]
-    if [w["word"] for w in words] != segment["text"].split():
-        yield segment["start"], segment["end"], segment["text"].strip()
+    text, words = segment["text"], segment["words"]
+    starts = word_starts(text, words)
+    if not starts:
+        yield segment["start"], segment["end"], text.strip()
         return
+    begin = 0
     start = words[0]["start"]
     end = words[0]["end"]
-    line = words[0]["word"]
-    for word in words[1:]:
+    for word, here, following in zip(words[1:], starts[1:], starts[2:] + [len(text)]):
+        line = text[begin:here].strip()
+        # In Japanese and Chinese the model splits 36.8 into two words.
+        decimal = re.match(r"\.[0-9A-Za-z]", text[here - 1:])
         if (
-            line.endswith(SENTENCE_ENDS)
-            or len(line) + 1 + len(word["word"]) > 30
+            line.endswith(SENTENCE_ENDS) and not decimal
+            or len(text[begin:following].strip()) > 30
             or word["start"] - end > 0.8
             or word["end"] - start > 6
         ):
             yield start, end, line
-            line = word["word"]
+            begin = here
             start = word["start"]
-        else:
-            line += " " + word["word"]
         end = word["end"]
-    yield start, end, line
+    yield start, end, text[begin:].strip()
 
 
 def timestamp(seconds):
@@ -70,7 +87,7 @@ def timestamp(seconds):
     return f"{hour:02}:{minute:02}:{second:02},{ms:03}"
 
 
-def convert(audio, detector, load_model, subtitles):
+def convert(audio, detector, load_model, subtitles, language):
     lines, cues = [], []
     model = None
     previous_end = 0
@@ -79,14 +96,16 @@ def convert(audio, detector, load_model, subtitles):
             if model is None:
                 model = load_model()
             result = model.generate(
-                samples, language="ko", transcript_mode="clean", word_timestamps=subtitles
+                samples, language=language, transcript_mode="clean", word_timestamps=subtitles
             )
             for segment in result.segments:
                 text = segment["text"].strip()
                 if not text:
                     continue
                 if lines and offset - previous_end < 0.5 and not lines[-1].endswith(SENTENCE_ENDS):
-                    lines[-1] += " " + text
+                    # The model also writes ASCII commas in Chinese.
+                    unspaced = UNSPACED.match(lines[-1].rstrip(",:;")[-1:]) and UNSPACED.match(text[0])
+                    lines[-1] += ("" if unspaced else " ") + text
                 else:
                     lines.append(text)
                 previous_end = offset + len(samples) / RATE
@@ -107,6 +126,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("model", type=Path)
     parser.add_argument("audio", type=Path)
+    parser.add_argument("--language", required=True)
     parser.add_argument("--srt", action="store_true")
     args = parser.parse_args()
 
@@ -114,7 +134,7 @@ def main():
     from mlx_audio import stt, vad
 
     detector = vad.load(args.model / "vad", strict=True)
-    return convert(args.audio, detector, lambda: stt.load(args.model, strict=True), args.srt)
+    return convert(args.audio, detector, lambda: stt.load(args.model, strict=True), args.srt, args.language)
 
 
 if __name__ == "__main__":
