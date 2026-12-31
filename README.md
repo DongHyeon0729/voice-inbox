@@ -6,7 +6,7 @@ A voice memo app for Mac. Speak, and it saves a text file. **Your recordings nev
 
 ![Press the shortcut, speak, and press it again. The memo is saved as text.](docs/steps.svg)
 
-It understands 14 languages: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, and Vietnamese.
+It understands 14 languages: Arabic, Chinese (written in simplified characters), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, and Vietnamese.
 
 ## Install
 
@@ -46,7 +46,7 @@ Click the waveform icon in the menu bar.
 | Spoken Language | Sets the language you speak. At first it is the language of your Mac, if the app supports it. **Detect Automatically** can mistake very short memos for another language. |
 | Open at Login | Starts the app when you log in. |
 
-The menus are in Korean on a Mac set to Korean, and in English on every other Mac.
+The menus are in Korean if your Mac prefers Korean over English, and in English otherwise.
 
 <details>
 <summary>Troubleshooting</summary>
@@ -55,7 +55,7 @@ The menus are in Korean on a Mac set to Korean, and in English on every other Ma
 | --- | --- |
 | The icon is not in the menu bar. | Open **Voice Inbox** again from Spotlight. |
 | Recording does not start. | Choose **Open Microphone Settings** in the menu and allow Voice Inbox. |
-| The memo is in the wrong language. | Choose your language in **Spoken Language**. |
+| The memo is in the wrong language. | Choose your language in **Spoken Language**, then record the memo again. |
 | A memo was not saved. | Change the memo folder and choose **Save All Failed Recordings to the Current Folder**. |
 | No speech was recognized. | Choose **Open Kept Recordings** and listen to the recording. It stays there until you delete it. |
 

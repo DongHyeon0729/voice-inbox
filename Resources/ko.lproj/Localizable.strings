@@ -39,4 +39,4 @@
 "Could not transcribe. The recording was kept." = "글로 변환하지 못했습니다. 녹음은 보관했습니다.";
 "The transcript is empty." = "변환한 파일에 내용이 없습니다.";
 "A file with the same name exists. Save to another folder." = "같은 이름의 파일이 있습니다. 다른 폴더에 다시 저장하세요.";
-"Could not save the memo. Check the memo folder and try again. The recording was kept." = "저장 폴더를 확인한 뒤 다시 시도하세요. 녹음은 보관했습니다.";
+"Could not save the memo. Check the memo folder and try again. The recording was kept." = "메모를 저장하지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도하세요. 녹음은 보관했습니다.";
