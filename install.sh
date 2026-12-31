@@ -69,9 +69,14 @@ main() {
             "macOS $minimum_macos 이상이 필요합니다. 현재 버전은 $version 입니다. macOS를 업데이트한 뒤 다시 실행하세요.")"
     fi
     require_closed
+    from_first_version=
     for existing in "$app" "$old_app"; do
-        if [ -e "$existing" ] && [ "$(plutil -extract CFBundleIdentifier raw "$existing/Contents/Info.plist" 2>/dev/null)" != com.eastchord.VoiceInbox ]; then
+        [ -e "$existing" ] || continue
+        if [ "$(plutil -extract CFBundleIdentifier raw "$existing/Contents/Info.plist" 2>/dev/null)" != com.eastchord.VoiceInbox ]; then
             fail "$(text "Stopped, because another app is at $existing." "$existing 위치에 다른 앱이 있어 설치를 중단했습니다.")"
+        fi
+        if [ "$(plutil -extract CFBundleShortVersionString raw "$existing/Contents/Info.plist")" = 1.0 ]; then
+            from_first_version=1
         fi
     done
 
@@ -115,6 +120,10 @@ main() {
     fi
     mv "$bundle" "$app"
     installed=1
+    # Version 1.0 understood only Korean, whatever the language of the Mac.
+    if [ -n "$from_first_version" ] && ! defaults read com.eastchord.VoiceInbox language >/dev/null 2>&1; then
+        defaults write com.eastchord.VoiceInbox language ko
+    fi
 
     echo
     text "Installed: $app" "설치를 마쳤습니다: $app"
@@ -122,6 +131,8 @@ main() {
     text "1. A waveform icon appears in the menu bar at the top of the screen." "1. 화면 위 메뉴 막대에 파형 아이콘이 나타납니다."
     text "2. Press Control + Option + R to start recording, and press it again to stop." "2. Control + Option + R을 누르면 녹음을 시작하고, 다시 누르면 마칩니다."
     text "3. Allow microphone access the first time you record." "3. 처음 녹음할 때는 마이크 사용을 허용하세요."
+    text "4. To speak a language other than the one of your Mac, choose it in the menu under Spoken Language." \
+        "4. Mac의 언어와 다른 언어로 말하려면 메뉴의 '말하는 언어'에서 선택하세요."
 }
 
 main "$@"
