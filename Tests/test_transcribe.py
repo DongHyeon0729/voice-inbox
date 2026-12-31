@@ -80,3 +80,63 @@ class TranscriptionTests(unittest.TestCase):
         self.audio.write_bytes(self.audio.read_bytes()[:-1024])
         with self.assertRaises(ValueError):
             convert(self.audio, self.vad, self.fail, False)
+
+    def transcript(self, *segments, spans=1, subtitles=True):
+        self.record([2000] * RATE)
+        self.vad.get_speech_timestamps.side_effect = lambda data, **_: [{"start": 0, "end": len(data)}] * spans
+        model = Mock()
+        model.generate.side_effect = [SimpleNamespace(segments=[s]) for s in segments]
+        self.assertEqual(convert(self.audio, self.vad, lambda: model, subtitles), 0)
+        if subtitles:
+            return [cue.split("\n", 2)[2].strip() for cue in self.srt.read_text().split("\n\n")]
+        return self.text.read_text()
+
+    def segment(self, text, words):
+        timed = [{"word": w, "start": i * 0.1, "end": i * 0.1 + 0.1} for i, w in enumerate(words)]
+        return {"text": text, "start": 0, "end": len(words) * 0.1, "words": timed}
+
+    def test_japanese_captions_split_at_sentences_and_keep_punctuation(self):
+        segment = self.segment(
+            "作業中、気になった。保存します。",
+            ["作", "業", "中", "気", "にな", "った", "保存", "し", "ます"],
+        )
+        self.assertEqual(self.transcript(segment), ["作業中、気になった。", "保存します。"])
+
+    def test_chinese_and_arabic_sentence_marks_end_a_caption(self):
+        for text, words, expected in [
+            ("好吗？好！走。", ["好", "吗", "好", "走"], ["好吗？", "好！", "走。"]),
+            ("هل هذا؟ نعم", ["هل", "هذا", "نعم"], ["هل هذا؟", "نعم"]),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(self.transcript(self.segment(text, words)), expected)
+
+    def test_french_spaced_punctuation_stays_with_its_words(self):
+        segment = self.segment(
+            "Comment voulez-vous l'agrandir ? Je ne sais pas.",
+            ["Comment", "voulez-vous", "l'agrandir", "Je", "ne", "sais", "pas."],
+        )
+        self.assertEqual(
+            self.transcript(segment),
+            ["Comment voulez-vous", "l'agrandir ?", "Je ne sais pas."],
+        )
+
+    def test_long_japanese_captions_stay_within_thirty_characters(self):
+        captions = self.transcript(self.segment("あ" * 70, ["あ"] * 70))
+        self.assertEqual([len(line) for line in captions], [30, 30, 10])
+
+    def test_chinese_and_japanese_pieces_are_joined_without_a_space(self):
+        for first, second, expected in [
+            ("今日は", "雨です", "今日は雨です\n"),
+            ("今天，", "下雨", "今天，下雨\n"),
+            ("오늘은", "비가 와요", "오늘은 비가 와요\n"),
+            ("I use", "日本語", "I use 日本語\n"),
+        ]:
+            with self.subTest(first=first):
+                text = self.transcript({"text": first}, {"text": second}, spans=2, subtitles=False)
+                self.assertEqual(text, expected)
+
+    def test_full_width_sentence_marks_start_a_new_line(self):
+        for mark in "。？！؟":
+            with self.subTest(mark=mark):
+                text = self.transcript({"text": "一" + mark}, {"text": "二"}, spans=2, subtitles=False)
+                self.assertEqual(text, f"一{mark}\n二\n")
