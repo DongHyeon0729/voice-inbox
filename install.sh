@@ -95,7 +95,7 @@ main() {
     fi
     mkdir "$stage/release"
     tar -xzf "$archive" -C "$stage/release"
-    # The app is named 말메모.app in the archive of version 1.0.
+    # The archive of version 1.0 holds the app under its Korean name.
     set -- "$stage/release"/*.app
     if [ $# != 1 ] || [ ! -d "$1" ]; then
         fail "$(text "The archive does not hold the app." "압축 파일에 앱이 없습니다.")"
