@@ -1,7 +1,5 @@
 # Voice Inbox
 
-**English** | [한국어](README.ko.md)
-
 A voice memo app for Mac. Speak, and it saves a text file. **Your recordings never leave your Mac.**
 
 ![Press the shortcut, speak, and press it again. The memo is saved as text.](docs/steps.svg)
@@ -46,7 +44,7 @@ Click the waveform icon in the menu bar.
 | Spoken Language | Sets the language you speak. At first it is the language of your Mac, if the app supports it. **Detect Automatically** can mistake very short memos for another language. |
 | Open at Login | Starts the app when you log in. |
 
-The menus are in Korean if your Mac prefers Korean over English, and in English otherwise.
+The menus are in English or Korean, depending on the language settings of your Mac.
 
 <details>
 <summary>Troubleshooting</summary>
@@ -80,7 +78,7 @@ You need the Xcode command line tools.
 ```sh
 ./build.sh                                # Makes .build/VoiceInbox.tar.gz.
 ./install.sh .build/VoiceInbox.tar.gz     # Installs the app that you built.
-./Setup/check.sh                          # Transcribes synthetic Korean, English, and Japanese speech.
+./Setup/check.sh                          # Transcribes synthetic English, Japanese, and Korean speech.
 ```
 
 [Silero VAD](https://huggingface.co/mlx-community/silero-vad) finds the speech, and [Cohere Transcribe 2](https://huggingface.co/mlx-community/cohere-transcribe-2.0-8bit) turns it into text.
