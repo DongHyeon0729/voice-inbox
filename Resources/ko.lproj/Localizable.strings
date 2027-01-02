@@ -40,3 +40,5 @@
 "The transcript is empty." = "변환한 파일에 내용이 없습니다.";
 "A file with the same name exists. Save to another folder." = "같은 이름의 파일이 있습니다. 다른 폴더에 다시 저장하세요.";
 "Could not save the memo. Check the memo folder and try again. The recording was kept." = "메모를 저장하지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도하세요. 녹음은 보관했습니다.";
+"Could not save the AI reply. Check the memo folder and try again." = "AI 답변을 저장하지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도하세요.";
+"An AI reply with the same name exists. Move it and try again." = "같은 이름의 AI 답변이 있습니다. 기존 파일을 옮긴 뒤 다시 시도하세요.";
