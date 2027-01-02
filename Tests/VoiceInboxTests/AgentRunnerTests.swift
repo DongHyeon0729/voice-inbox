@@ -75,6 +75,25 @@ struct AgentRunnerTests {
         #expect(!FileManager.default.fileExists(atPath: work))
     }
 
+    @Test func preservesOnlyTheCodexCredentialStoreAndRefusesMalformedConfig() throws {
+        let agent = try executable("cat")
+        let folder = agent.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let config = folder.appending(path: "config.toml")
+        let profile = AgentSettings(provider: .codex, model: "", effort: nil)
+        let text = Data("Test message".utf8)
+        try Data("cli_auth_credentials_store = 'keyring' # preferred\nmodel_provider = 'other'".utf8).write(to: config)
+        let reply = try AgentRunner.run(profile, transcript: text, executable: agent, codexConfig: config)
+        #expect(reply == text)
+        let args = try String(contentsOf: folder.appending(path: "args"))
+        #expect(args.contains(#"cli_auth_credentials_store="keyring""#))
+        #expect(!args.contains("other"))
+        try Data("cli_auth_credentials_store =".utf8).write(to: config)
+        #expect(throws: AgentRunner.Failure.unavailable) {
+            try AgentRunner.run(profile, transcript: text, executable: agent, codexConfig: config)
+        }
+    }
+
     @Test func omitsDefaultsAndHandlesLargeOutputs() throws {
         let agent = try executable(#"""
             if grep -E 'model|effort' "$out/args"; then exit 9; fi

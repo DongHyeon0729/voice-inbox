@@ -43,6 +43,12 @@ struct AgentCLITests {
         #expect(AgentCLI.connection(provider, executable: cli) == .connected)
     }
 
+    @Test func grokDoesNotImportHooksFromOtherAgents() {
+        let environment = AgentCLI.environment(for: URL(filePath: "/usr/local/bin/grok"))
+        #expect(environment["GROK_CLAUDE_HOOKS_ENABLED"] == "false")
+        #expect(environment["GROK_CURSOR_HOOKS_ENABLED"] == "false")
+    }
+
     @Test func listsModelIDsWithoutHeadingsOrDuplicates() {
         let list = """
         Available models:

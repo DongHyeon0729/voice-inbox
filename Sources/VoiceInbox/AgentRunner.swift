@@ -19,7 +19,8 @@ struct AgentRunner {
     }
 
     static func run(
-        _ settings: AgentSettings, transcript: Data, executable: URL, timeout: TimeInterval = 600
+        _ settings: AgentSettings, transcript: Data, executable: URL, timeout: TimeInterval = 600,
+        codexConfig: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/config.toml")
     ) throws -> Data {
         guard !settings.model.hasPrefix("-"), !settings.model.contains(where: \.isNewline),
               !settings.model.contains("\0") else { throw Failure.invalidModel }
@@ -37,6 +38,7 @@ struct AgentRunner {
                 "--disable", "view_image", "--disable", "image_generation", "--disable", "computer_use",
                 "--disable", "hooks", "--disable", "goals", "-c", #"web_search="disabled""#,
             ]
+            arguments += try AgentCLI.codexStoreArguments(config: codexConfig)
         case .claude:
             arguments = [
                 "--print", "--safe-mode", "--no-session-persistence", "--tools", "", "--strict-mcp-config",

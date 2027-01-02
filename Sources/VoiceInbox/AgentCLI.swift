@@ -4,11 +4,34 @@ enum AgentCLI {
     static func environment(for executable: URL) -> [String: String] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let bin = executable.deletingLastPathComponent().path
-        return [
+        var environment = [
             "HOME": home,
             "PATH": "\(bin):\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "LANG": "en_US.UTF-8"
         ]
+        if executable.lastPathComponent == AgentProvider.grok.command {
+            environment["GROK_CLAUDE_HOOKS_ENABLED"] = "false"
+            environment["GROK_CURSOR_HOOKS_ENABLED"] = "false"
+        }
+        return environment
+    }
+
+    static func codexStoreArguments(config: URL) throws -> [String] {
+        guard FileManager.default.fileExists(atPath: config.path) else { return [] }
+        let python = URL.applicationSupportDirectory.appending(path: "VoiceInbox/runtime/bin/python")
+        let readStore = """
+        import sys, tomllib
+        with open(sys.argv[1], "rb") as config:
+            store = tomllib.load(config).get("cli_auth_credentials_store", "")
+        if store not in ("", "file", "keyring", "auto", "ephemeral"):
+            sys.exit(1)
+        sys.stdout.write(store)
+        """
+        let result = try AgentRunner.execute(python, arguments: ["-I", "-c", readStore, config.path], timeout: 5)
+        guard result.status == 0 else { throw AgentRunner.Failure.unavailable }
+        guard !result.output.isEmpty else { return [] }
+        let store = String(decoding: result.output, as: UTF8.self)
+        return ["-c", "cli_auth_credentials_store=\"\(store)\""]
     }
 }
 
