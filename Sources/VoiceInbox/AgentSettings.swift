@@ -33,13 +33,25 @@ struct AgentPreferences: Codable, Equatable {
     private var models: [AgentProvider: String] = [:]
     private var efforts: [AgentProvider: AgentEffort] = [:]
 
+    var supportedEfforts: [AgentEffort] {
+        if provider == .antigravity && model.localizedCaseInsensitiveContains("orchestrator") { return [] }
+        if provider == .grok { return [.low, .medium, .high, .xhigh] }
+        return [.low, .medium, .high, .xhigh, .max]
+    }
+
     var model: String {
         get { models[provider] ?? "" }
-        set { models[provider] = newValue }
+        set {
+            if model != newValue { efforts[provider] = nil }
+            models[provider] = newValue
+        }
     }
 
     var effort: AgentEffort? {
-        get { efforts[provider] }
+        get {
+            guard let value = efforts[provider], supportedEfforts.contains(value) else { return nil }
+            return value
+        }
         set { efforts[provider] = newValue }
     }
 

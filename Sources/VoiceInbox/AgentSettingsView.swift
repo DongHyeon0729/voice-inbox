@@ -57,20 +57,18 @@ struct AgentSettingsView: View {
                     }
                     Picker(String(localized: "Reasoning Effort"), selection: $preferences.effort) {
                         Text(String(localized: "Default")).tag(AgentEffort?.none)
-                        ForEach(efforts, id: \.self) { effort in
+                        ForEach(preferences.supportedEfforts, id: \.self) { effort in
                             Text(effort.title).tag(Optional(effort))
                         }
                     }
+                    .disabled(preferences.supportedEfforts.isEmpty)
                 }
                 Section {
                     Toggle(String(localized: "Send New Recordings as Text"), isOn: $preferences.enabled)
                         .toggleStyle(.switch)
                         .disabled(!preferences.enabled && connection != .connected)
                 } footer: {
-                    let notice = subtitles
-                        ? String(localized: "After each recording, the agent receives the full SRT subtitles with timestamps.")
-                        : String(localized: "After each recording, the agent receives the full memo text.")
-                    Text(notice + " " + String(localized: "Replies are saved in the memo folder. Your plan’s usage limits and charges apply."))
+                    Text(notice)
                         .font(.callout)
                         .foregroundStyle(Color(nsColor: .labelColor))
                 }
@@ -87,7 +85,7 @@ struct AgentSettingsView: View {
             }
             .padding(14)
         }
-        .frame(width: 450, height: 365)
+        .frame(width: 450, height: 408)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: connection)
         .onChange(of: provider) {
             editingModel = false
@@ -121,8 +119,15 @@ struct AgentSettingsView: View {
         return (editingModel && model.isEmpty) || model.hasPrefix("-")
     }
 
-    private var efforts: [AgentEffort] {
-        provider == .grok ? [.low, .medium, .high, .xhigh] : [.low, .medium, .high, .xhigh, .max]
+    private var notice: String {
+        let contents = subtitles
+            ? String(localized: "After each recording, the agent receives the full SRT subtitles with timestamps.")
+            : String(localized: "After each recording, the agent receives the full memo text.")
+        var text = contents + " " + String(localized: "Replies are saved in the memo folder. Your plan’s usage limits and charges apply.")
+        if provider == .antigravity || provider == .grok {
+            text += " " + String(localized: "The agent may keep a copy in its history and share text with your configured integrations.")
+        }
+        return text
     }
 
     @ViewBuilder

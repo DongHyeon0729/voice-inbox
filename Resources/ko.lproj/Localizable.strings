@@ -86,3 +86,4 @@
 "Discard Reply…" = "답변 삭제…";
 "Discard the unsaved AI reply?" = "저장하지 못한 AI 답변을 삭제하시겠습니까?";
 "Discard Reply" = "답변 삭제";
+"The agent may keep a copy in its history and share text with your configured integrations." = "이 에이전트는 대화 기록을 저장하거나 사용자가 연결한 다른 서비스에 내용을 보낼 수 있습니다.";

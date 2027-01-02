@@ -52,7 +52,10 @@ The app name is always **Voice Inbox**. Menus appear in English or Korean based 
 When you enable automatic sending, the selected agent receives the full text of each new memo as a prompt.
 The audio stays on your Mac. Your provider's data policies, usage limits, and charges apply.
 
-1. Install the command-line tool for [Codex](https://developers.openai.com/codex/cli/), [Claude Code](https://code.claude.com/docs/en/quickstart), [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli), or [Grok Build](https://docs.grok.com/build/overview).
+[Grok saves conversations](https://docs.grok.com/build/features/sessions). Antigravity can also retain conversation history.
+Review any [Grok hooks](https://docs.grok.com/build/features/hooks) or [Antigravity hooks](https://antigravity.google/docs/hooks/) you have configured. These automations can share your transcript with other services.
+
+1. Install the latest command-line tool for [Codex](https://developers.openai.com/codex/cli/), [Claude Code](https://code.claude.com/docs/en/quickstart), [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli), or [Grok Build](https://docs.grok.com/build/overview).
 2. Open **Send to AI** in the menu bar and choose one agent. Voice Inbox uses the account signed in to that tool.
 3. If you see **Signed out**, choose **Sign In via Terminal** and follow the prompts. Return to Voice Inbox and check for **Signed in**.
 4. Choose a model or enter its ID. Choose a reasoning effort the model supports, or keep **Default**.

@@ -3,6 +3,20 @@ import Testing
 @testable import VoiceInbox
 
 struct AgentSettingsTests {
+    @Test func changingModelsClearsEffortAndFixedModelsCannotSetIt() {
+        var preferences = AgentPreferences()
+        preferences.provider = .antigravity
+        preferences.enabled = true
+        preferences.model = "first"
+        preferences.effort = .high
+        preferences.model = "second"
+        #expect(preferences.effort == nil)
+        preferences.model = "gemini-pro-orchestrator"
+        preferences.effort = .high
+        #expect(preferences.supportedEfforts.isEmpty)
+        #expect(preferences.active?.effort == nil)
+    }
+
     @Test func onlyExplicitlyEnabledSettingsSendMemos() throws {
         let name = UUID().uuidString
         let store = try #require(UserDefaults(suiteName: name))
