@@ -61,7 +61,12 @@ struct AgentRunnerTests {
             #expect(option("--effort") == "high")
         }
         switch provider {
-        case .codex: #expect(args.contains("--ignore-user-config"))
+        case .codex:
+            #expect(args.contains("--ignore-user-config"))
+            let disabled = zip(args, args.dropFirst()).filter { $0.0 == "--disable" }.map { $0.1 }
+            #expect(disabled.contains("view_image"))
+            #expect(disabled.contains("image_generation"))
+            #expect(disabled.contains("computer_use"))
         case .claude: #expect(option("--tools") == "")
         case .antigravity: #expect(option("--settings") == #"{"toolPermission":"strict"}"#)
         case .grok: #expect(option("--deny") == "*")

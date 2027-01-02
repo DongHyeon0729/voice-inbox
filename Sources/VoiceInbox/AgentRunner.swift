@@ -34,7 +34,8 @@ struct AgentRunner {
                 "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
                 "--ignore-user-config", "--ignore-rules", "--disable", "shell_tool", "--disable", "apps",
                 "--disable", "plugins", "--disable", "browser_use", "--disable", "multi_agent",
-                "-c", #"web_search="disabled""#,
+                "--disable", "view_image", "--disable", "image_generation", "--disable", "computer_use",
+                "--disable", "hooks", "--disable", "goals", "-c", #"web_search="disabled""#,
             ]
         case .claude:
             arguments = [
