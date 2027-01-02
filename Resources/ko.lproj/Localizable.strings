@@ -82,3 +82,7 @@
 "Sign In via Terminal…" = "터미널에서 로그인…";
 "Check Again" = "다시 확인";
 "Could not open Terminal. Try again." = "터미널을 열 수 없습니다. 다시 시도하세요.";
+"Retry with New Settings" = "새 설정으로 다시 전송";
+"Discard Reply…" = "답변 삭제…";
+"Discard the unsaved AI reply?" = "저장하지 못한 AI 답변을 삭제하시겠습니까?";
+"Discard Reply" = "답변 삭제";

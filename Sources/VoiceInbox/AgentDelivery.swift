@@ -45,9 +45,22 @@ final class AgentDelivery {
         schedule(Job(settings: settings, memo: memo, step: .send(transcript)))
     }
 
-    func retry() {
+    func cancelPendingSends() {
+        guard waiting.count > 1 else { return }
+        for index in waiting.indices.dropFirst().reversed() {
+            if case .send = waiting[index].step { waiting.remove(at: index) }
+        }
+        onChange?()
+    }
+
+    func retry(using updated: AgentSettings? = nil) {
         guard !failures.isEmpty else { return }
-        schedule(failures.removeFirst().job)
+        let job = failures.removeFirst().job
+        if case .send = job.step, let updated, updated.provider == job.settings.provider {
+            schedule(Job(settings: updated, memo: job.memo, step: job.step))
+        } else {
+            schedule(job)
+        }
     }
 
     func dismissFailure() {

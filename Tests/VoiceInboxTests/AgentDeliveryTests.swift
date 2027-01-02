@@ -83,6 +83,32 @@ final class AgentDeliveryTests {
         #expect(try String(contentsOf: reply) == "answer")
     }
 
+    @Test func disablingDeliveryCancelsQueuedTranscriptsButKeepsTheCurrentReply() async throws {
+        let delivery = AgentDelivery { _, text in text }
+        for name in ["first", "second", "third"] {
+            delivery.enqueue(settings, transcript: transcript, memo: root.appending(path: name + ".txt"))
+        }
+        delivery.cancelPendingSends()
+        try await drain(delivery)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["first.ai.md"])
+    }
+
+    @Test func retryCanCorrectTheModelButCannotRedirectAMemo() async throws {
+        let delivery = AgentDelivery { settings, text in
+            guard settings.model == "corrected" else { throw AgentRunner.Failure.noReply }
+            return text
+        }
+        let memo = root.appending(path: "memo.txt")
+        delivery.enqueue(settings, transcript: transcript, memo: memo)
+        try await drain(delivery)
+        delivery.retry(using: AgentSettings(provider: .grok, model: "corrected", effort: nil))
+        try await drain(delivery)
+        #expect(delivery.failedSettings == settings)
+        delivery.retry(using: AgentSettings(provider: settings.provider, model: "corrected", effort: nil))
+        try await drain(delivery)
+        #expect(try Data(contentsOf: root.appending(path: "memo.ai.md")) == transcript)
+    }
+
     @Test func dismissOnlyClearsTheOldestFailure() async throws {
         let first = root.appendingPathComponent("one.txt")
         let second = root.appendingPathComponent("two.txt")

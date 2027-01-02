@@ -45,6 +45,10 @@ final class TranscriptionQueue {
         Self.cleanUp(audio.deletingLastPathComponent())
     }
 
+    func cancelPendingSends() {
+        agents.removeAll()
+    }
+
     private nonisolated static func cleanUp(_ work: URL) {
         for name in ["audio.wav", "job.json", "conversion.log", "result.txt", "result.srt"] {
             unlink(work.appendingPathComponent(name).path)

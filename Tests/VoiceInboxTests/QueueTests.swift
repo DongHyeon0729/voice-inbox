@@ -240,6 +240,21 @@ struct QueueTests {
         #expect(files.filter { $0.hasSuffix(".txt") }.count == 4)
     }
 
+    @Test func turningOffDeliveryStillSavesARecordingInProgress() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        queue.onTranscript = { _, _, _ in Issue.record("Sent a canceled transcript") }
+        let agent = AgentSettings(provider: .claude, model: "", effort: nil)
+        let audio = try queue.begin(in: root, subtitles: false, language: .english, agent: agent)
+        try Data("private".utf8).write(to: audio)
+        queue.cancelPendingSends()
+        queue.enqueue(audio)
+        try await drain(queue)
+        let memo = root.appending(path: audio.deletingLastPathComponent().lastPathComponent + ".txt")
+        #expect(try String(contentsOf: memo) == "private")
+    }
+
     @Test func sendAfterLocalSaveRetryButNeverOnRestore() async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }

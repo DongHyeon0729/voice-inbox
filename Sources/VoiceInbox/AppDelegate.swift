@@ -4,7 +4,7 @@ import ServiceManagement
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioRecorderDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, AVAudioRecorderDelegate {
     private enum Capture {
         case idle
         case interrupted
@@ -353,6 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         let change = add(String(localized: "Change Memo Folder…"), #selector(chooseFolder))
         let srt = add(String(localized: "Also Save SRT Subtitles"), #selector(toggleSubtitles))
         srt.state = subtitles ? .on : .off
+        srt.isEnabled = settingsWindow == nil
         let spoken = menu.addItem(withTitle: String(localized: "Spoken Language"), action: nil, keyEquivalent: "")
         spoken.submenu = languageMenu()
         if case .recording = capture {
@@ -373,11 +374,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         if let problem = delivery.failure, let failed = delivery.failedSettings, let memo = delivery.failedMemo {
             menu.addItem(.sectionHeader(title: memo.lastPathComponent))
             add(problem)
-            let retry = delivery.hasUnsavedReply
-                ? String(localized: "Retry Saving Reply")
-                : String(localized: "Send Again") + " · " + failed.provider.name
+            let retry: String
+            if delivery.hasUnsavedReply {
+                retry = String(localized: "Retry Saving Reply")
+            } else if let updated = preferences.active, updated.provider == failed.provider, updated != failed {
+                retry = String(localized: "Retry with New Settings") + " · " + failed.provider.name
+            } else {
+                retry = String(localized: "Send Again") + " · " + failed.provider.name
+            }
             add(retry, #selector(retryDelivery)).toolTip = memo.path
-            add(String(localized: "Dismiss Failure"), #selector(dismissFailure))
+            add(delivery.hasUnsavedReply ? String(localized: "Discard Reply…") : String(localized: "Dismiss Failure"),
+                #selector(dismissFailure))
         }
 
         menu.addItem(.separator())
@@ -469,17 +476,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             let view = AgentSettingsView(preferences: preferences, subtitles: subtitles) { [weak self] selection in
                 guard let self else { return }
                 if let selection {
+                    if let old = preferences.active, old.provider != selection.active?.provider {
+                        queue.cancelPendingSends()
+                        delivery.cancelPendingSends()
+                    }
                     preferences = selection
                     selection.save()
-                    refresh()
                 }
                 settingsWindow?.close()
-                settingsWindow = nil
             }
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.styleMask = [.titled, .closable]
             window.title = String(localized: "Send to AI")
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             settingsWindow = window
         }
@@ -487,13 +497,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
+    func windowWillClose(_ notification: Notification) {
+        settingsWindow = nil
+        refresh()
+    }
+
     @objc private func revealReply() {
         if let file = delivery.lastReply { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    @objc private func retryDelivery() { delivery.retry() }
+    @objc private func retryDelivery() { delivery.retry(using: preferences.active) }
 
-    @objc private func dismissFailure() { delivery.dismissFailure() }
+    @objc private func dismissFailure() {
+        if delivery.hasUnsavedReply {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Discard the unsaved AI reply?")
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Discard Reply"))
+            NSApp.activate()
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
+        delivery.dismissFailure()
+    }
 
     @objc private func toggleLogin() {
         let service = SMAppService.mainApp
