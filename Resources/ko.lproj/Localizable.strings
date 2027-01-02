@@ -24,8 +24,8 @@
 "Spoken Language" = "말하는 언어";
 "Detect Automatically" = "자동 감지";
 "Open at Login" = "로그인 시 자동 실행";
-"Quit Voice Inbox" = "말메모 종료";
-"Voice Inbox" = "말메모";
+"Quit Voice Inbox" = "Voice Inbox 종료";
+"Voice Inbox" = "Voice Inbox";
 "Quitting after transcription finishes." = "변환을 마치면 종료합니다.";
 "Could not create the recording. Check your free disk space." = "녹음 파일을 만들 수 없습니다. 저장 공간을 확인하세요.";
 "Could not start recording. Check your microphone." = "녹음을 시작할 수 없습니다. 마이크 연결을 확인하세요.";

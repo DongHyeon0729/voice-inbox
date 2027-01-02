@@ -44,7 +44,7 @@ Click the waveform icon in the menu bar.
 | Spoken Language | Sets the language you speak. At first it is the language of your Mac, if the app supports it. **Detect Automatically** can mistake very short memos for another language. |
 | Open at Login | Starts the app when you log in. |
 
-The app name and the menus are in English or Korean, depending on the language settings of your Mac.
+The app name is always **Voice Inbox**. Menus appear in English or Korean based on your Mac's language settings.
 
 <details>
 <summary>Troubleshooting</summary>
