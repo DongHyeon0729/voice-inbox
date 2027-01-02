@@ -68,9 +68,11 @@ struct AgentSettingsView: View {
                         .disabled(!preferences.enabled && connection != .connected)
                 } footer: {
                     let notice = subtitles
-                         ? String(localized: "After each recording, the agent receives the full SRT subtitles with timestamps.")
-                         : String(localized: "After each recording, the agent receives the full memo text.")
+                        ? String(localized: "After each recording, the agent receives the full SRT subtitles with timestamps.")
+                        : String(localized: "After each recording, the agent receives the full memo text.")
                     Text(notice + " " + String(localized: "Replies are saved in the memo folder. Your plan’s usage limits and charges apply."))
+                        .font(.callout)
+                        .foregroundStyle(Color(nsColor: .labelColor))
                 }
             }
             .formStyle(.grouped)
