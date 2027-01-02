@@ -45,7 +45,7 @@ cleanup() {
 require_closed() {
     if pgrep -x VoiceInbox >/dev/null; then
         fail "$(text "Voice Inbox is running. Quit it from the menu bar, then run this again." \
-            "말메모가 실행 중입니다. 메뉴 막대에서 말메모를 종료한 뒤 다시 실행하세요.")"
+            "Voice Inbox가 실행 중입니다. 메뉴 막대에서 앱을 종료한 뒤 다시 실행하세요.")"
     fi
 }
 
@@ -61,7 +61,7 @@ main() {
 
     # uname -m reports x86_64 under Rosetta.
     if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
-        fail "$(text "Voice Inbox runs only on Apple Silicon Macs." "말메모는 Apple Silicon Mac에서만 사용할 수 있습니다.")"
+        fail "$(text "Voice Inbox runs only on Apple Silicon Macs." "Voice Inbox는 Apple Silicon Mac에서만 사용할 수 있습니다.")"
     fi
     version="$(sw_vers -productVersion)"
     if [ "${version%%.*}" -lt "$minimum_macos" ]; then
@@ -86,10 +86,10 @@ main() {
     trap 'exit 1' HUP INT TERM
 
     if [ $# -gt 0 ]; then
-        text "Checking the Voice Inbox app file." "말메모 앱 파일을 확인합니다."
+        text "Checking the Voice Inbox app file." "Voice Inbox 앱 파일을 확인합니다."
         archive="$1"
     else
-        text "Downloading Voice Inbox." "말메모 앱을 다운로드합니다."
+        text "Downloading Voice Inbox." "Voice Inbox를 다운로드합니다."
         archive="$stage/VoiceInbox.tar.gz"
         fetch -# "$release" -o "$archive"
     fi
@@ -110,7 +110,7 @@ main() {
     export UV_CACHE_DIR="$stage/uv-cache"
     "$stage/release/Setup/prepare.sh"
 
-    text "Installing Voice Inbox in $applications." "말메모를 $applications 폴더에 설치합니다."
+    text "Installing Voice Inbox in $applications." "Voice Inbox를 $applications 폴더에 설치합니다."
     require_closed
     if [ -d "$app" ]; then
         mv "$app" "$stage/previous.app"
@@ -127,7 +127,7 @@ main() {
 
     echo
     text "Installed: $app" "설치를 마쳤습니다: $app"
-    open "$app" || text "Open Voice Inbox from the Applications folder." "응용 프로그램 폴더에서 말메모를 직접 여세요."
+    open "$app" || text "Open Voice Inbox from the Applications folder." "응용 프로그램 폴더에서 Voice Inbox를 직접 여세요."
     text "1. A waveform icon appears in the menu bar at the top of the screen." "1. 화면 위 메뉴 막대에 파형 아이콘이 나타납니다."
     text "2. Press Control + Option + R to start recording, and press it again to stop." "2. Control + Option + R을 누르면 녹음을 시작하고, 다시 누르면 마칩니다."
     text "3. Allow microphone access the first time you record." "3. 처음 녹음할 때는 마이크 사용을 허용하세요."
