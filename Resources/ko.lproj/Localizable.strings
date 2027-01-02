@@ -42,3 +42,7 @@
 "Could not save the memo. Check the memo folder and try again. The recording was kept." = "메모를 저장하지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도하세요. 녹음은 보관했습니다.";
 "Could not save the AI reply. Check the memo folder and try again." = "AI 답변을 저장하지 못했습니다. 저장 폴더를 확인한 뒤 다시 시도하세요.";
 "An AI reply with the same name exists. Move it and try again." = "같은 이름의 AI 답변이 있습니다. 기존 파일을 옮긴 뒤 다시 시도하세요.";
+"Check the AI model name." = "AI 모델 이름을 확인하세요.";
+"Could not start the AI. Check its installation and free disk space." = "AI를 실행하지 못했습니다. 설치 여부와 저장 공간을 확인하세요.";
+"No AI reply. Check your sign-in, model, and effort." = "AI 답변이 없습니다. 로그인 상태와 모델, 추론 강도를 확인하세요.";
+"The AI timed out. Try again later." = "AI 답변 대기 시간이 지났습니다. 잠시 후 다시 시도하세요.";
