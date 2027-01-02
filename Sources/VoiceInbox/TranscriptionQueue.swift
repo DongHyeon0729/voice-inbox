@@ -7,6 +7,7 @@ final class TranscriptionQueue {
     let pendingFolder: URL
     var onChange: (() -> Void)?
     var onFinish: ((Conversion) -> Void)?
+    var onTranscript: ((AgentSettings, Data, URL) -> Void)?
     var remaining: Int { waiting.count }
     var hasFailures: Bool { !failures.isEmpty }
     var hasUnrecognizedAudio: Bool {
@@ -17,13 +18,14 @@ final class TranscriptionQueue {
     private let recognize: Recognize
     private var waiting: [URL] = []
     private var failures: Set<URL> = []
+    private var agents: [URL: AgentSettings] = [:]
 
     init(support: URL, recognize: @escaping Recognize) {
         pendingFolder = support.appendingPathComponent("Pending", isDirectory: true)
         self.recognize = recognize
     }
 
-    func begin(in folder: URL, subtitles: Bool, language: SpokenLanguage) throws -> URL {
+    func begin(in folder: URL, subtitles: Bool, language: SpokenLanguage, agent: AgentSettings? = nil) throws -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
@@ -33,11 +35,18 @@ final class TranscriptionQueue {
         let fs = FileManager.default
         try fs.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try JSONEncoder().encode(info).write(to: work.appendingPathComponent("job.json"), options: .atomic)
-        return work.appendingPathComponent("audio.wav")
+        let audio = work.appendingPathComponent("audio.wav")
+        agents[audio] = agent
+        return audio
     }
 
     func cancelEmpty(_ audio: URL) {
+        agents[audio] = nil
         Self.cleanUp(audio.deletingLastPathComponent())
+    }
+
+    func cancelPendingSends() {
+        agents.removeAll()
     }
 
     private nonisolated static func cleanUp(_ work: URL) {
@@ -47,7 +56,8 @@ final class TranscriptionQueue {
         rmdir(work.path)
     }
 
-    func enqueue(_ audio: URL) {
+    func enqueue(_ audio: URL, interrupted: Bool = false) {
+        if interrupted { agents[audio] = nil }
         guard !waiting.contains(audio) else { return }
         failures.remove(audio)
         waiting.append(audio)
@@ -92,18 +102,26 @@ final class TranscriptionQueue {
         guard let audio = waiting.first else { return }
         let recognize = self.recognize
         Task {
-            let result = await Task.detached(priority: .utility) {
-                Self.convert(audio, using: recognize)
+            let (result, transcript) = await Task.detached(priority: .utility) {
+                var transcript: Data?
+                let result = Self.convert(audio, using: recognize, transcript: &transcript)
+                return (result, transcript)
             }.value
             waiting.removeFirst()
-            if case .failed = result { failures.insert(audio) }
+            if case .failed = result {
+                failures.insert(audio)
+            } else if let agent = agents.removeValue(forKey: audio), case .saved(let memo) = result, let transcript {
+                onTranscript?(agent, transcript, memo)
+            }
             onFinish?(result)
             onChange?()
             processNext()
         }
     }
 
-    private nonisolated static func convert(_ audio: URL, using recognize: Recognize) -> Conversion {
+    private nonisolated static func convert(
+        _ audio: URL, using recognize: Recognize, transcript: inout Data?
+    ) -> Conversion {
         let work = audio.deletingLastPathComponent()
         let fs = FileManager.default
         let info: Recording
@@ -137,6 +155,7 @@ final class TranscriptionQueue {
                 let destination = base.appendingPathExtension(ext)
                 let data = try Data(contentsOf: source)
                 guard !data.isEmpty else { return .failed(String(localized: "The transcript is empty.")) }
+                if ext == (info.subtitles ? "srt" : "txt") { transcript = data }
                 if let attributes = try? fs.attributesOfItem(atPath: destination.path) {
                     guard attributes[.type] as? FileAttributeType == .typeRegular,
                           try Data(contentsOf: destination) == data else {

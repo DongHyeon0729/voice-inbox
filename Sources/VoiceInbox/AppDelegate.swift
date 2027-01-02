@@ -1,9 +1,10 @@
 import AVFoundation
 import AppKit
 import ServiceManagement
+import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudioRecorderDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, AVAudioRecorderDelegate {
     private enum Capture {
         case idle
         case interrupted
@@ -14,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
     let menu = NSMenu()
     private lazy var statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let queue: TranscriptionQueue
+    private let delivery: AgentDelivery
+    private var preferences = AgentPreferences.load()
+    private var settingsWindow: NSWindow?
     private var shortcut: RecordShortcut?
     private var capture = Capture.idle
     private var timer: Timer?
@@ -43,9 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "language") }
     }
 
-    init(queue: TranscriptionQueue) {
+    init(queue: TranscriptionQueue, delivery: AgentDelivery) {
         self.queue = queue
+        self.delivery = delivery
         super.init()
+        queue.onTranscript = { [weak delivery] settings, transcript, memo in
+            delivery?.enqueue(settings, transcript: transcript, memo: memo)
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -53,14 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
-        queue.onChange = { [weak self] in
-            guard let self else { return }
-            if quitting && queue.remaining == 0 {
-                NSApp.reply(toApplicationShouldTerminate: true)
-            } else {
-                refresh()
-            }
-        }
+        queue.onChange = { [weak self] in self?.workChanged() }
+        delivery.onChange = { [weak self] in self?.workChanged() }
         queue.onFinish = { [weak self] result in
             guard let self else { return }
             self.result = result
@@ -86,10 +88,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         stopRecording()
-        guard queue.remaining > 0 else { return .terminateNow }
+        guard queue.remaining + delivery.remaining > 0 else {
+            return confirmQuit() ? .terminateNow : .terminateCancel
+        }
         quitting = true
         refresh()
         return .terminateLater
+    }
+
+    private func workChanged() {
+        if quitting && queue.remaining == 0 && delivery.remaining == 0 {
+            quitting = false
+            NSApp.reply(toApplicationShouldTerminate: confirmQuit())
+        }
+        refresh()
+    }
+
+    private func confirmQuit() -> Bool {
+        guard delivery.failure != nil else { return true }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Quit with unfinished AI requests?")
+        alert.informativeText = String(localized: "Your memos are saved. Quitting clears failed requests and any unsaved AI replies.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Quit Voice Inbox"))
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     @objc private func toggleRecording() {
@@ -129,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
     private func startRecording() {
         let audio: URL
         do {
-            audio = try queue.begin(in: folder, subtitles: subtitles, language: language)
+            audio = try queue.begin(in: folder, subtitles: subtitles, language: language, agent: preferences.active)
         } catch {
             result = .failed(String(localized: "Could not create the recording. Check your free disk space."))
             refresh()
@@ -151,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             {
                 queue.cancelEmpty(audio)
             } else {
-                queue.enqueue(audio)
+                queue.enqueue(audio, interrupted: true)
             }
             result = .failed(String(localized: "Could not start recording. Check your microphone."))
             refresh()
@@ -178,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         timer = nil
         recorder.delegate = nil
         recorder.stop()
-        queue.enqueue(recorder.url)
+        queue.enqueue(recorder.url, interrupted: interrupted)
         refresh()
     }
 
@@ -230,6 +253,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             } else if case .failed(let problem) = result {
                 symbol = "exclamationmark.triangle"
                 label = problem
+            } else if let current = delivery.current {
+                symbol = "ellipsis.message"
+                label = String(localized: "Waiting for AI Reply") + " · " + current.provider.name
+            } else if let failure = delivery.failure {
+                symbol = "exclamationmark.triangle"
+                label = failure
             } else if case .saved = result, confirmation != nil {
                 symbol = "checkmark.circle"
                 label = String(localized: "Memo saved")
@@ -271,7 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
             return item
         }
         if quitting {
-            add(String(localized: "Quitting after transcription finishes."))
+            add(String(localized: "Quitting when all tasks finish."))
             return
         }
 
@@ -324,12 +353,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
         let change = add(String(localized: "Change Memo Folder…"), #selector(chooseFolder))
         let srt = add(String(localized: "Also Save SRT Subtitles"), #selector(toggleSubtitles))
         srt.state = subtitles ? .on : .off
+        srt.isEnabled = settingsWindow == nil
         let spoken = menu.addItem(withTitle: String(localized: "Spoken Language"), action: nil, keyEquivalent: "")
         spoken.submenu = languageMenu()
         if case .recording = capture {
             change.isEnabled = false
             srt.isEnabled = false
             spoken.isEnabled = false
+        }
+
+        menu.addItem(.separator())
+        let settings = add(String(localized: "Send to AI…"), #selector(openAgentSettings))
+        settings.badge = NSMenuItemBadge(string: preferences.active?.provider.name ?? String(localized: "Off"))
+        if let current = delivery.current {
+            add(String(localized: "Waiting for AI Reply") + " · " + current.provider.name)
+        }
+        if let file = delivery.lastReply, FileManager.default.fileExists(atPath: file.path) {
+            add(String(localized: "Show Last AI Reply"), #selector(revealReply)).toolTip = file.path
+        }
+        if let problem = delivery.failure, let failed = delivery.failedSettings, let memo = delivery.failedMemo {
+            menu.addItem(.sectionHeader(title: memo.lastPathComponent))
+            add(problem)
+            let retry: String
+            if delivery.hasUnsavedReply {
+                retry = String(localized: "Retry Saving Reply")
+            } else if let updated = preferences.active, updated.provider == failed.provider, updated != failed {
+                retry = String(localized: "Retry with New Settings") + " · " + failed.provider.name
+            } else {
+                retry = String(localized: "Send Again") + " · " + failed.provider.name
+            }
+            add(retry, #selector(retryDelivery)).toolTip = memo.path
+            add(delivery.hasUnsavedReply ? String(localized: "Discard Reply…") : String(localized: "Dismiss Failure"),
+                #selector(dismissFailure))
         }
 
         menu.addItem(.separator())
@@ -414,6 +469,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AVAudi
     @objc private func toggleSubtitles() {
         subtitles.toggle()
         refresh()
+    }
+
+    @objc private func openAgentSettings() {
+        if settingsWindow?.isVisible != true {
+            let view = AgentSettingsView(preferences: preferences, subtitles: subtitles) { [weak self] selection in
+                guard let self else { return }
+                if let selection {
+                    if let old = preferences.active, old.provider != selection.active?.provider {
+                        queue.cancelPendingSends()
+                        delivery.cancelPendingSends()
+                    }
+                    preferences = selection
+                    selection.save()
+                }
+                settingsWindow?.close()
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.styleMask = [.titled, .closable]
+            window.title = String(localized: "Send to AI")
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        settingsWindow = nil
+        refresh()
+    }
+
+    @objc private func revealReply() {
+        if let file = delivery.lastReply { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+    }
+
+    @objc private func retryDelivery() { delivery.retry(using: preferences.active) }
+
+    @objc private func dismissFailure() {
+        if delivery.hasUnsavedReply {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Discard the unsaved AI reply?")
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Discard Reply"))
+            NSApp.activate()
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
+        delivery.dismissFailure()
     }
 
     @objc private func toggleLogin() {

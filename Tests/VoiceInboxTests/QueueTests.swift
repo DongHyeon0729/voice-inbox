@@ -202,4 +202,83 @@ struct QueueTests {
         }
         #expect(!queue.hasFailures)
     }
+
+    @Test func sendsOnlyNewCompletedRecordingsWithTheirOriginalAgentAndFormat() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let first = AgentSettings(provider: .claude, model: "sonnet", effort: .high)
+        let second = AgentSettings(provider: .codex, model: "", effort: nil)
+        let text = Data("  first line\r\nsecond line\n".utf8)
+        var sent: [(AgentSettings, Data, URL)] = []
+        queue.onTranscript = { settings, data, memo in
+            #expect(FileManager.default.fileExists(atPath: memo.path))
+            sent.append((settings, data, memo))
+        }
+        let one = try queue.begin(in: root, subtitles: false, language: .english, agent: first)
+        try text.write(to: one)
+        queue.enqueue(one)
+        queue.enqueue(one)
+        let two = try queue.begin(in: root, subtitles: true, language: .english, agent: second)
+        try Data("another memo".utf8).write(to: two)
+        queue.enqueue(two)
+        let local = try queue.begin(in: root, subtitles: false, language: .english)
+        try Data("private".utf8).write(to: local)
+        queue.enqueue(local)
+        let interrupted = try queue.begin(in: root, subtitles: false, language: .english, agent: first)
+        try Data("incomplete".utf8).write(to: interrupted)
+        queue.enqueue(interrupted, interrupted: true)
+        let silent = try queue.begin(in: root, subtitles: false, language: .english, agent: first)
+        try Data().write(to: silent)
+        queue.enqueue(silent)
+        try await drain(queue)
+        #expect(!queue.hasFailures)
+        #expect(sent.map { $0.0 } == [first, second])
+        #expect(sent.map { $0.1 } == [text, Data("cue".utf8)])
+        #expect(sent.map { $0.2.pathExtension } == ["txt", "txt"])
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        #expect(files.filter { $0.hasSuffix(".txt") }.count == 4)
+    }
+
+    @Test func turningOffDeliveryStillSavesARecordingInProgress() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        queue.onTranscript = { _, _, _ in Issue.record("Sent a canceled transcript") }
+        let agent = AgentSettings(provider: .claude, model: "", effort: nil)
+        let audio = try queue.begin(in: root, subtitles: false, language: .english, agent: agent)
+        try Data("private".utf8).write(to: audio)
+        queue.cancelPendingSends()
+        queue.enqueue(audio)
+        try await drain(queue)
+        let memo = root.appending(path: audio.deletingLastPathComponent().lastPathComponent + ".txt")
+        #expect(try String(contentsOf: memo) == "private")
+    }
+
+    @Test func sendAfterLocalSaveRetryButNeverOnRestore() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = makeQueue(root)
+        let settings = AgentSettings(provider: .grok, model: "", effort: .low)
+        let missing = root.appendingPathComponent("missing")
+        var sent: [Data] = []
+        queue.onTranscript = { _, text, _ in sent.append(text) }
+        let one = try queue.begin(in: missing, subtitles: false, language: .english, agent: settings)
+        try Data("first".utf8).write(to: one)
+        queue.enqueue(one)
+        try await drain(queue)
+        #expect(queue.hasFailures)
+        #expect(sent.isEmpty)
+        queue.retry(in: root)
+        try await drain(queue)
+        #expect(sent == [Data("first".utf8)])
+        let two = try queue.begin(in: root, subtitles: false, language: .english, agent: settings)
+        try Data("later".utf8).write(to: two)
+        let restored = makeQueue(root)
+        restored.onTranscript = { _, _, _ in Issue.record("Sent a restored recording") }
+        restored.restore()
+        try await drain(restored)
+        #expect(!restored.hasFailures)
+        #expect(!FileManager.default.fileExists(atPath: two.path))
+    }
 }
